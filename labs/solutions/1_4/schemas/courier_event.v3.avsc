@@ -1,0 +1,15 @@
+{
+ "type": "record",
+ "name": "CourierEvent",
+ "namespace": "course.delivery",
+ "doc": "Version 3, the fleet team's proposal made compatible: zone stays, zone_code is added with a default (expand now, contract later).",
+ "fields": [
+  {"name": "event_id", "type": "string"},
+  {"name": "type", "type": {"type": "enum", "name": "CourierEventType", "symbols": ["shift_started", "zone_changed", "shift_ended"]}},
+  {"name": "courier_id", "type": "string"},
+  {"name": "zone", "type": "string"},
+  {"name": "event_time", "type": "long", "doc": "seconds from the start of the replay"},
+  {"name": "vehicle", "type": "string", "default": "unknown"},
+  {"name": "zone_code", "type": "string", "default": ""}
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "type": "record",
+ "name": "CourierEvent",
+ "namespace": "course.delivery",
+ "doc": "Proposed by the fleet team: rename zone to zone_code and add the vehicle.",
+ "fields": [
+  {"name": "event_id", "type": "string"},
+  {"name": "type", "type": {"type": "enum", "name": "CourierEventType", "symbols": ["shift_started", "zone_changed", "shift_ended"]}},
+  {"name": "courier_id", "type": "string"},
+  {"name": "zone_code", "type": "string"},
+  {"name": "vehicle", "type": "string"},
+  {"name": "event_time", "type": "long", "doc": "seconds from the start of the replay"}
+ ]
+}

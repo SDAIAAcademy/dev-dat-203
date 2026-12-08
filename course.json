@@ -1,0 +1,418 @@
+{
+  "$schema": "https://sdaiaacademy.github.io/engine/schemas/course.schema.json",
+  "engine": "1",
+  "id": "dev-dat-203",
+  "code": "DEV-DAT-203",
+  "version": "2027.1.0",
+  "lang": "en",
+  "title": {
+    "en": "Streaming and Change Data Capture",
+    "ar": "المعالجة التدفقية والتقاط تغيرات البيانات"
+  },
+  "tagline": "REPLACE: one line under the title: what participants can do after the course",
+  "description": "Participants build the event backbone of a fictional delivery company. They publish order and courier events to a partitioned log, capture changes from the payments database without touching its code, and process both streams with event-time windows, watermarks and keyed state. They make the pipeline survive crashes and duplicate deliveries without double counting, write results into an open table format and serve a low-latency view in streaming SQL. Generators replay synthetic events, some late, out of order or duplicated.",
+  "track": "ai-engineering",
+  "level": 200,
+  "audience": "Practitioners. Software, data and analytics engineers, BI developers and data modellers who move data from source systems to the people, models and agents that use it.",
+  "prerequisites": [
+    "DEV-DAT-201 Modern Data Engineering",
+    "Runs multi-service applications with containers on a laptop",
+    "A laptop with about 16 GB of memory for the container stack, or a provided remote workspace"
+  ],
+  "site": {
+    "url": "https://sdaiaacademy.github.io/dev-dat-203/",
+    "repo": "SDAIAAcademy/dev-dat-203"
+  },
+  "outcomes": [
+    {
+      "id": "LO1",
+      "text": "Distinguish logs from queues and the three delivery guarantees, and state what each costs, given five described integration needs",
+      "level": "Awareness",
+      "evidence": "a choice table matching the reference on four of five"
+    },
+    {
+      "id": "LO2",
+      "text": "Configure a partitioned log with keys, schemas and consumer groups that preserve per-entity ordering, given order and courier producers",
+      "level": "Applied",
+      "evidence": "consumer output showing per-key order under parallel consumers"
+    },
+    {
+      "id": "LO3",
+      "text": "Implement log-based change data capture, including deletes and schema changes, given a payments database under synthetic load",
+      "level": "Applied",
+      "evidence": "a change stream whose replay reproduces the source table"
+    },
+    {
+      "id": "LO4",
+      "text": "Implement event-time windows with watermarks and keyed state, and compare them with a batch recomputation, given a replay with late and out-of-order events",
+      "level": "Applied",
+      "evidence": "results within the stated tolerance"
+    },
+    {
+      "id": "LO5",
+      "text": "Build a stream into an open table format that loses and duplicates nothing after a crash, given an injected crash and duplicate redelivery",
+      "level": "Performance",
+      "evidence": "matching counts and checksums after recovery, with run logs"
+    },
+    {
+      "id": "LO6",
+      "text": "Decide between streaming, micro-batch and batch from latency, cost and correctness evidence, given three business requests and the measured pipeline",
+      "level": "Performance",
+      "evidence": "a decision record defended in the capstone"
+    }
+  ],
+  "case_study": {
+    "name": "REPLACE: the name of the fictional organisation every lab works on",
+    "summary": "REPLACE: two sentences on the case study and its synthetic data"
+  },
+  "format": "intensive",
+  "format_note": "Intensive: 4 teaching days and a capstone day, with guided pre-work and a tracked follow-up task",
+  "hours": {
+    "instruction": 7,
+    "lab": 9,
+    "guided_self_study": 6,
+    "assessment": 2,
+    "capstone": 6
+  },
+  "unit": "day",
+  "days": [
+    {
+      "id": "day1",
+      "kind": "day",
+      "title": "REPLACE: the theme of this unit, in a few words",
+      "deck": "slides/day1.html",
+      "sessions": [
+        {
+          "title": "REPLACE: the title of Session 1",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "1.1",
+            "title": "REPLACE: what participants build in lab 1.1",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D1_1.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 2",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "1.2",
+            "title": "REPLACE: what participants build in lab 1.2",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D1_2.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 3",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "1.3",
+            "title": "REPLACE: what participants build in lab 1.3",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D1_3.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 4",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "1.4",
+            "title": "REPLACE: what participants build in lab 1.4",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D1_4.html"
+          }
+        }
+      ]
+    },
+    {
+      "id": "day2",
+      "kind": "day",
+      "title": "REPLACE: the theme of this unit, in a few words",
+      "deck": "slides/day2.html",
+      "sessions": [
+        {
+          "title": "REPLACE: the title of Session 1",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "2.1",
+            "title": "REPLACE: what participants build in lab 2.1",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D2_1.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 2",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "2.2",
+            "title": "REPLACE: what participants build in lab 2.2",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D2_2.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 3",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "2.3",
+            "title": "REPLACE: what participants build in lab 2.3",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D2_3.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 4",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "2.4",
+            "title": "REPLACE: what participants build in lab 2.4",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D2_4.html"
+          }
+        }
+      ]
+    },
+    {
+      "id": "day3",
+      "kind": "day",
+      "title": "REPLACE: the theme of this unit, in a few words",
+      "deck": "slides/day3.html",
+      "sessions": [
+        {
+          "title": "REPLACE: the title of Session 1",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "3.1",
+            "title": "REPLACE: what participants build in lab 3.1",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D3_1.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 2",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "3.2",
+            "title": "REPLACE: what participants build in lab 3.2",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D3_2.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 3",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "3.3",
+            "title": "REPLACE: what participants build in lab 3.3",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D3_3.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 4",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "3.4",
+            "title": "REPLACE: what participants build in lab 3.4",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D3_4.html"
+          }
+        }
+      ]
+    },
+    {
+      "id": "day4",
+      "kind": "day",
+      "title": "REPLACE: the theme of this unit, in a few words",
+      "deck": "slides/day4.html",
+      "sessions": [
+        {
+          "title": "REPLACE: the title of Session 1",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "4.1",
+            "title": "REPLACE: what participants build in lab 4.1",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D4_1.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 2",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "4.2",
+            "title": "REPLACE: what participants build in lab 4.2",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D4_2.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 3",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "4.3",
+            "title": "REPLACE: what participants build in lab 4.3",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D4_3.html"
+          }
+        },
+        {
+          "title": "REPLACE: the title of Session 4",
+          "outcomes": [
+            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+          ],
+          "lo": [],
+          "lab": {
+            "id": "4.4",
+            "title": "REPLACE: what participants build in lab 4.4",
+            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
+            "minutes": 25,
+            "href": "D4_4.html"
+          }
+        }
+      ]
+    },
+    {
+      "id": "capstone",
+      "kind": "capstone",
+      "title": "Capstone project presentations",
+      "deck": "slides/capstone.html",
+      "subtitle": "REPLACE: the catalog gives 10 minutes for each presentation and nothing about questions; decide whether the questions are inside those minutes, set capstone.talk_minutes and capstone.qa_minutes in course.json and the timers of the now-presenting slide, and remove this line"
+    }
+  ],
+  "capstone": {
+    "summary": "A streaming pipeline for a new event source with a replay-based correctness suite, latency and cost measurements and a decision record, defended in ten minutes",
+    "submission": "REPLACE: what participants submit and how: a public repository link, or a shared folder for a course without code",
+    "talk_minutes": 10,
+    "rubric": [
+      {
+        "criterion": "REPLACE: rubric criterion 1 and its weight (the weights add up to 100)",
+        "weight": 25
+      },
+      {
+        "criterion": "REPLACE: rubric criterion 2 and its weight (the weights add up to 100)",
+        "weight": 25
+      },
+      {
+        "criterion": "REPLACE: rubric criterion 3 and its weight (the weights add up to 100)",
+        "weight": 20
+      },
+      {
+        "criterion": "REPLACE: rubric criterion 4 and its weight (the weights add up to 100)",
+        "weight": 20
+      },
+      {
+        "criterion": "REPLACE: rubric criterion 5 and its weight (the weights add up to 100)",
+        "weight": 10
+      }
+    ]
+  },
+  "labs": {
+    "kind": "pages",
+    "base": "labs/"
+  },
+  "tools": [
+    {
+      "slot": "Distributed log",
+      "examples": [
+        "Apache Kafka",
+        "a Kafka-compatible broker"
+      ]
+    },
+    {
+      "slot": "Change data capture",
+      "examples": [
+        "Debezium",
+        "database-native logical replication"
+      ]
+    },
+    {
+      "slot": "Event schemas with a compatibility-checking registry",
+      "examples": [
+        "Apache Avro",
+        "Protocol Buffers"
+      ]
+    },
+    {
+      "slot": "Stream processor and streaming SQL",
+      "examples": [
+        "Apache Flink",
+        "Apache Spark Structured Streaming"
+      ]
+    },
+    {
+      "slot": "Open table format",
+      "examples": [
+        "Apache Iceberg",
+        "Delta Lake"
+      ]
+    },
+    {
+      "slot": "Local multi-service environment",
+      "examples": [
+        "Docker Compose",
+        "Podman"
+      ]
+    }
+  ]
+}

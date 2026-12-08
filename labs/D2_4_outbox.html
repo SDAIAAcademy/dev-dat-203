@@ -1,37 +1,59 @@
 <article class="lab" data-lab="2.4">
   <div class="box goal">
     <h3>Goal</h3>
-    <p>REPLACE: by the end, participants can …</p>
+    <p>The order service's events published two ways: a dual write that commits and then publishes, and an outbox written in the same transaction as the order and published by a relay. With crashes between the steps, the dual write loses events; the outbox loses none and repeats a few.</p>
   </div>
 
   <h2>What you need</h2>
   <ul>
-    <li>REPLACE: the files, the tool and the account the lab uses</li>
+    <li>An order database (SQLite) and the course log</li>
+    <li>The outbox columns of Debezium's outbox event router: id, aggregatetype, aggregateid, type, payload</li>
+    <li>AI policy: <b>tutor</b>. An addition: not graded</li>
   </ul>
 
   <div class="step">
-    <h3>REPLACE: the first step <span class="min">15 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
-    <div class="prompt" data-tool="Distributed log">REPLACE: the prompt participants copy, with the parts they change in <span class="ph">colour</span></div>
+    <h3>Start the lab and run the given dual write with crashes <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 2.4
+uv run --project labs labs/kit/lab.py run 2.4</code></pre>
+    <p>The run places 300 orders with a dual write that dies now and then after the commit and before the publish, then stops at your part.</p>
   </div>
 
   <div class="step">
-    <h3>REPLACE: the second step <span class="min">10 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
+    <h3>Write place_order_with_outbox() <span class="min">10 min</span></h3>
+    <p>The order row and its outbox row in one transaction: both are saved, or neither.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write relay_once() <span class="min">10 min</span></h3>
+    <p>Publish the outbox rows, oldest first, to <code>outbox.event.order</code>, then delete each one. The relay can die after publishing and before deleting: the docstring says where.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare the two runs <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 2.4</code></pre>
+    <p>For each way: orders saved, events published, events missing, events published twice.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 2.4</code></pre>
   </div>
 
   <div class="step stretch">
     <h3>✱ Stretch</h3>
-    <p>REPLACE: an extension for those who finish early</p>
+    <p>Make the consumer skip outbox ids it has seen, and show the repeats vanish.</p>
   </div>
 
   <h2>Check yourself</h2>
   <ol class="checks">
-    <li>REPLACE: a question that shows the lab worked</li>
+    <li>Why can no ordering of "commit" and "publish" in the dual write avoid both losses and ghosts?</li>
+    <li>Where do the outbox's repeats come from, and what id lets a consumer drop them?</li>
+    <li>With log-based capture of the outbox table, what replaces your relay?</li>
   </ol>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>REPLACE: the answer key, the traps and the common errors</p>
+    <p>Seed 203: the dual write lost 12 events of 300; the outbox lost none and published 7 twice (the relay's crashes after publishing). Publishing before committing would turn losses into ghost events for orders that were never saved.</p>
+    <p>Third question: a change data capture connector reading the outbox table, as Debezium's outbox event router does, routing each row to <code>outbox.event.</code> plus its aggregate type; the repeats remain possible after a connector restart, so consumers stay idempotent.</p>
   </details>
 </article>

@@ -1,158 +1,449 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<section class="slide title" id="title" data-auto="title" data-minutes="1">
+  <aside class="notes"><p>Day 2 moves upstream: the events of Day 1 were produced on purpose; today the source is a database that knows nothing about the log. The payments team will not change their service, so the capture has to come from the database itself.</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1">
+  <aside class="notes"><p>Four sessions: why the database's log and not a query; how to start with a snapshot and keep deletes and schema changes; what to do about the personal data a change stream copies; and the outbox, for services you do own.</p></aside>
+</section>
+
+<section class="slide" id="review-day1" data-lo="LO2" data-minutes="2">
+  <div class="kicker">Review of Day 1</div>
+  <h2>Which consumer output proves per-key order?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2">
+    <p class="lead">Two members of a group read a topic of merchant events keyed by merchant id. Which evidence shows that per-key order held?</p>
+    <div class="opts">
+      <div class="opt" data-why="Global order across partitions is not promised and not needed">Every member's output is sorted by event time across all merchants, so no event is out of place</div>
+      <div class="opt" data-why="Counts say nothing about order; a reordered stream has the same counts">Both members together handled as many records as the topic holds</div>
+      <div class="opt" data-ok>Each merchant's offsets appear in increasing order, whichever member read them</div>
+      <div class="opt" data-why="Lag at zero means the group caught up, not that it kept order">The group's lag is zero on every partition at the end</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Order is promised per key, inside its partition; the evidence is each key's offsets in order, across member files and phases.</div>
+  </div>
+  <aside class="notes"><p>Two minutes to answer, one to discuss. This is the evidence of LO2 in Lab 1.3. Ask who would accept "lag is zero" as proof, and why not.</p></aside>
+</section>
+
+<section class="slide" id="recap-change-feed" data-lo="LO3" data-minutes="2">
+  <div class="kicker">From DEV-DAT-201</div>
+  <h2>You have merged a change feed into a history table; today you produce the feed</h2>
+  <div class="cols cols-2">
+    <div class="card c-cyan"><h4>Already known</h4><p class="small mb0">A feed of inserts, updates and deletes, merged into current-state and history tables with slowly changing dimensions.</p></div>
+    <div class="card c-teal"><h4>New today</h4><p class="small mb0">Where that feed comes from: the database's own log, read without touching the application, with every intermediate state and every delete.</p></div>
+  </div>
+  <aside class="notes"><p>A recap only: the merge into history tables is DEV-DAT-201's. If the room did not take it, say that the change events here are exactly what such a merge consumes.</p></aside>
+</section>
 
 <!-- Session 1 -->
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
-  </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+<section class="slide" id="what-is-cdc" data-lo="LO3" data-minutes="2">
+  <div class="kicker">Change data capture</div>
+  <h2>Change data capture turns every committed change of a table into an event</h2>
+  <ul class="bullets">
+    <li>Each insert, update and delete, in commit order, with the row before and after</li>
+    <li>Downstream systems follow the table without querying it</li>
+    <li>The application that owns the table is not changed</li>
+  </ul>
+  <aside class="notes"><p>The catalog's slot is "change data capture"; the examples are Debezium and database-native logical replication. Both read the database's log.</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="polling" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Query-based capture</div>
+  <h2>Polling asks the table, every few seconds, what changed since last time</h2>
+  <pre class="code" data-file="poll.sql"><code class="language-sql">SELECT * FROM merchant_contracts
+WHERE updated_at &gt; :last_seen
+ORDER BY updated_at;</code></pre>
+  <ul class="bullets mt">
+    <li>Easy to write; needs only read access and an <code>updated_at</code> column</li>
+    <li>Sees each row as it is when the query runs</li>
+    <li>Loads the source with a query on every interval</li>
+  </ul>
+  <aside class="notes"><p>An example of its own: the merchant contracts table, not the lab's payments. Ask the room what they have seen go wrong with this query. Typical answers: clock skew on updated_at, transactions that commit late with an older timestamp, and the two blind spots on the next slide.</p></aside>
+</section>
+
+<section class="slide" id="polling-misses" data-lo="LO3" data-minutes="3">
+  <div class="kicker">What polling cannot see</div>
+  <h2>A state that lasts less than the interval, and every delete</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-teal"><b>Poll</b>contract K is draft</div>
+    <div class="arrow">→</div><div class="step c-amber"><b>Between polls</b>K becomes active, then suspended</div>
+    <div class="arrow">→</div><div class="step c-teal"><b>Poll</b>K is suspended: "active" never seen</div>
+    <div class="arrow">→</div><div class="step c-coral"><b>Between polls</b>contract J is deleted</div>
+    <div class="arrow">→</div><div class="step c-teal"><b>Poll</b>no row to return: J lives on downstream</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <p class="lead mt">A shorter interval misses fewer states and costs more queries; no interval sees a delete.</p>
+  <aside class="notes"><p>Soft deletes (a deleted flag) make deletes visible to polling, at the cost of changing the application and its queries, which this case forbids. Lab 2.1 measures both blind spots on the payments workload.</p></aside>
+</section>
+
+<section class="slide" id="transaction-log" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Log-based capture</div>
+  <h2>The database already writes every change to its log before it commits</h2>
+  <ul class="bullets">
+    <li>The write-ahead log records each change in commit order, for crash recovery</li>
+    <li>Logical decoding turns it into row changes a reader can use</li>
+    <li>A replication slot is the reader's position in that log: a log sequence number</li>
+  </ul>
+  <div class="callout note mt"><b>In the kit.</b> The payments database keeps a change journal with a position (<code>lsn</code>) and a transaction id for each change, written by the database itself, not by the service.</div>
+  <aside class="notes"><p>PostgreSQL's logical decoding page: a slot represents a stream of changes that can be replayed in the order they were made on the origin server. The kit's journal is written by triggers inside the database file; the service's code does not know it exists, which is the property that matters here.</p></aside>
+</section>
+
+<section class="slide" id="change-event" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Anatomy</div>
+  <h2>A change event carries the operation, the row before and after, and where it came from</h2>
+  <div class="cols cols-2">
+    <pre class="code" data-file="a change event"><code class="language-json">{"op": "u",
+ "before": {"contract_id": "K-07"},
+ "after": {"contract_id": "K-07",
+           "status": "active"},
+ "source": {"lsn": 5120, "xid": 88}}</code></pre>
+    <table class="t small">
+      <tr><th>op</th><th>meaning</th></tr>
+      <tr><td>c</td><td>create (insert)</td></tr>
+      <tr><td>u</td><td>update</td></tr>
+      <tr><td>d</td><td>delete</td></tr>
+      <tr><td>r</td><td>read, during a snapshot</td></tr>
+    </table>
+  </div>
+  <aside class="notes"><p>Debezium's PostgreSQL connector uses these codes, and also t for truncate and m for a message written to the log. The before image is the key only unless the table's replica identity says otherwise; Session 3 returns to why that matters.</p></aside>
+</section>
+
+<section class="slide" id="slot-cost" data-lo="LO3" data-minutes="2">
+  <div class="kicker">The cost</div>
+  <h2>A slot holds the database's log until the reader confirms it</h2>
+  <p class="lead">A stopped connector makes the database keep its log: disk fills on the source, not on your side.</p>
+  <ul class="bullets">
+    <li>Monitor the slot's lag like a consumer group's lag</li>
+    <li>Drop slots that no reader will come back to</li>
+  </ul>
+  <aside class="notes"><p>PostgreSQL's documentation warns that slots keep the log they still need even when the consumer is disconnected. This is the first case of the day where an operational choice touches the data owner's system: agree it with the database's owner, do not decide it alone.</p></aside>
+</section>
+
+<section class="slide" id="without-touching" data-lo="LO3" data-minutes="2">
+  <div class="kicker">The constraint</div>
+  <h2>Capture without touching the service's code</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Needs</h4><p class="small mb0">A database role allowed to read the log, a slot, and the tables published.</p></div>
+    <div class="card c-coral"><h4>Does not need</h4><p class="small mb0">A change to the payments service, its queries or its release plan.</p></div>
+  </div>
+  <aside class="notes"><p>The payments engineer owns the service; the database administrator grants the replication role; you run the connector. Three roles, three approvals: write them down in the runbook.</p></aside>
+</section>
+
+<section class="slide" id="tables-in-the-stream" data-lo="LO3" data-minutes="1">
+  <div class="kicker">Order</div>
+  <h2>Changes arrive in commit order, grouped by transaction</h2>
+  <ul class="bullets">
+    <li>Two updates in one transaction share a transaction id</li>
+    <li>A transaction that is rolled back never appears</li>
+    <li>Partition the change topic by primary key: each row's changes stay in order</li>
+  </ul>
+  <aside class="notes"><p>Day 1's rule applies: the key is the row's primary key. Order across rows is the order of commits only in the log itself; once partitioned, only per-row order remains.</p></aside>
+</section>
+
+<section class="slide" id="check-polling" data-lo="LO3" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>What does the poller report?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3">
+    <p class="lead">A poller runs every 30 seconds on updated_at. Within one interval, contract K goes from draft to active to suspended, and contract J is deleted.</p>
+    <div class="opts">
+      <div class="opt" data-why="The poller sees only the state at query time: active was overwritten before it looked">K active, then K suspended, and J deleted</div>
+      <div class="opt" data-ok>K suspended only; nothing about J</div>
+      <div class="opt" data-why="A deleted row returns no row, so the poller cannot report the delete">K suspended, and J deleted</div>
+      <div class="opt" data-why="K's updated_at changed, so the query does return K in its latest state">Nothing at all, since the poller missed the interval's changes</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A query sees the rows as they are now: one state per row, and no row for a delete.</div>
+  </div>
+  <aside class="notes"><p>Then ask: what would the log-based capture report for the same interval? Answer: four changes, two updates of K, and the delete of J with its before image.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-2-1" data-auto="lab" data-lab="2.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded line, seeds issued. The service and both captures run in one process, alternating, so the run is repeatable for a given seed.</p></aside>
 </section>
 
 <!-- Session 2 -->
 
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
 
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
-  </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+<section class="slide" id="why-snapshot" data-lo="LO3" data-minutes="2">
+  <div class="kicker">Starting late</div>
+  <h2>The log does not go back forever: a new connector starts with a snapshot</h2>
+  <p class="lead">The database recycles its old log; the table's current rows are the only full record. Read them first, then follow the log.</p>
+  <aside class="notes"><p>The same problem appears when a new consumer needs the whole table, or after a slot was dropped. The question is how to join the snapshot and the stream without a gap.</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="snapshot-position" data-lo="LO3" data-minutes="4">
+  <div class="kicker">Snapshot, then stream</div>
+  <h2>Read the log position first, then the rows, then stream from that position</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-teal"><b>1 · Position</b>note where the log is now</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>2 · Snapshot</b>read every row, page by page, while writes go on</div>
+    <div class="arrow">→</div><div class="step c-purple"><b>3 · Stream</b>every change after the noted position</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <div class="callout warn mt"><b>Order matters.</b> Noting the position after the snapshot loses every change made while it was read.</div>
+  <aside class="notes"><p>Debezium's PostgreSQL connector documents this order: it reads the current log position, then performs the snapshot, then streams from the position it read. Ask: if the position is read first, some changes are seen twice, once in the snapshot and once in the stream. Why is that harmless? Next slide.</p></aside>
+</section>
+
+<section class="slide" id="overlap-harmless" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Overlap</div>
+  <h2>Seen twice is harmless when each change is applied as "the row is now this"</h2>
+  <ul class="bullets">
+    <li>A snapshot row and a later change of the same row: the later one wins</li>
+    <li>Applying the same after image twice gives the same table</li>
+    <li>A gap cannot be repaired; an overlap repairs itself</li>
+  </ul>
+  <aside class="notes"><p>This is idempotence again, in its simplest form: an upsert of the full row. Day 4 generalises it to counts and tables.</p></aside>
+</section>
+
+<section class="slide" id="deletes-tombstones" data-lo="LO3" data-minutes="4">
+  <div class="kicker">Deletes</div>
+  <h2>A delete is an event too, followed by a tombstone for compacted topics</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>The delete event</h4><p class="small mb0"><code>op: d</code>, with the before image (at least the key). Consumers remove the row.</p></div>
+    <div class="card c-purple"><h4>The tombstone</h4><p class="small mb0">Same key, empty value. Compaction then drops every earlier record of that key, and later the tombstone itself.</p></div>
+  </div>
+  <aside class="notes"><p>Debezium emits a tombstone after each delete by default, so that a compacted topic can forget the key. The Kafka design document describes how compaction treats records with a null value.</p></aside>
+</section>
+
+<section class="slide" id="schema-change" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Schema changes</div>
+  <h2>A column added mid-stream appears in the after images from that point on</h2>
+  <ul class="bullets">
+    <li>The change stream carries the new column; older events do not have it</li>
+    <li>The consumer adds the column when it first sees it, with no value for earlier rows</li>
+    <li>Publish the schema change itself, so that consumers can act before the first new row</li>
+  </ul>
+  <aside class="notes"><p>Day 1's compatibility rules apply: adding a nullable column is a compatible change; renaming or retyping one is not, and needs a coordinated plan with the table's owner.</p></aside>
+</section>
+
+<section class="slide" id="replay-proof" data-lo="LO3" data-minutes="4">
+  <div class="kicker">The proof</div>
+  <h2>Replay the topic alone into an empty table and compare checksums with the source</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Topic</b>offset 0 to the end</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>Replay</b>upsert r, c, u; delete on d; skip tombstones</div>
+    <div class="arrow">→</div><div class="step c-purple"><b>Compare</b>checksum of the replica = checksum of the table</div>
+  </div>
+  <p class="lead mt">Equal checksums prove that the stream lost nothing, repeated nothing harmful and kept the schema change.</p>
+  <aside class="notes"><p>This is LO3's evidence: "a change stream whose replay reproduces the source table". Compare at a quiet moment, or compare the source as of the last position replayed. The checksum in the kit is a hash of the sorted rows.</p></aside>
+</section>
+
+<section class="slide" id="check-snapshot" data-lo="LO3" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>What did this connector lose?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3">
+    <p class="lead">A connector snapshots the contracts table from position 900 to 950 while writes continue, then notes the position 950 and streams after it.</p>
+    <div class="opts">
+      <div class="opt" data-why="The snapshot reads each row once; a page read before a change shows the old state">Nothing: the snapshot read every row</div>
+      <div class="opt" data-why="Changes after 950 are streamed; the gap is before it">The changes after position 950, because the stream starts too late to see them</div>
+      <div class="opt" data-why="Deletes during the snapshot are lost too, but so are updates and inserts to pages already read">Only the deletes made during the snapshot</div>
+      <div class="opt" data-ok>Changes made between 900 and 950 to rows whose page was already read</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Those changes are neither in the snapshot (their page was read before) nor in the stream (it starts after 950).</div>
+  </div>
+  <aside class="notes"><p>Fix: note 900 before the snapshot and stream after 900. Some changes are then applied twice, harmlessly.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-2-2" data-auto="lab" data-lab="2.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded line. The service ticks between snapshot pages, so the snapshot really does race the writes; a connector that notes the position late fails the checksum on every seed.</p></aside>
 </section>
 
 <!-- Session 3 -->
 
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
 
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
-  </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+<section class="slide" id="copies-personal-data" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Personal data</div>
+  <h2>A change stream copies personal data, every time it changes, to every reader</h2>
+  <ul class="bullets">
+    <li>The payer's phone and e-mail travel with every update of the payment</li>
+    <li>Each consumer may keep its own copy, for as long as it likes</li>
+    <li>An erasure in the source does not erase the copies already made</li>
+  </ul>
+  <aside class="notes"><p>Start from the consequence: a contact detail changed in the source exists in the log as many times as the row changed, and in every downstream system that kept it.</p></aside>
 </section>
 
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="responsible-use" data-lo="LO3" data-minutes="2">
+  <div class="kicker">Responsible use</div>
+  <h2>The course's rule</h2>
+  <blockquote class="lead">Change streams copy personal data as it changes, so participants mask personal fields at capture, propagate deletions downstream and set log retention to match the stated purpose.</blockquote>
+  <aside class="notes"><p>The responsible-use statement of the catalog entry, word for word. The national references are the Personal Data Protection Law (PDPL) and the NDMO Data Management and Personal Data Protection Standards; their addresses are in the README. The course does not quote their articles: read them with your data protection officer.</p></aside>
+</section>
+
+<section class="slide" id="mask-at-capture" data-lo="LO3" data-minutes="4">
+  <div class="kicker">Mask at capture</div>
+  <h2>Replace personal fields before the first write to the log</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Keyed hash</h4><p class="small mb0">An HMAC with a secret key: equal values still match, so joins work; without the key nobody can guess the value back.</p></div>
+    <div class="card c-coral"><h4>Plain hash</h4><p class="small mb0">Anyone can hash every possible phone number and look the result up: a plain hash of a small space is not masking.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <p class="lead mt">Masked at capture, the raw value never reaches the log, so no consumer, backup or replay can leak it.</p>
+  <aside class="notes"><p>The key lives outside the code: an environment variable or a secret store, rotated on a plan. In the lab it is a course value in a .env file, labelled as not a secret.</p></aside>
+</section>
+
+<section class="slide" id="drop-entirely" data-lo="LO3" data-minutes="2">
+  <div class="kicker">Minimise</div>
+  <h2>A field no consumer needs is dropped, not masked</h2>
+  <p class="lead">A card token has no use downstream of payments: masking it still copies something; dropping it copies nothing.</p>
+  <aside class="notes"><p>Ask for each personal field: who downstream needs it, for which purpose? No one: drop it. Someone needs to match on it: keyed hash. Someone needs the value itself: that consumer reads it from the source under its own access control, not from the stream.</p></aside>
+</section>
+
+<section class="slide" id="erasure" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Erasure</div>
+  <h2>Propagate an erasure downstream with the change itself, then let compaction remove the old records</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Source</b>the customer's contact set to empty</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>Stream</b>an update with the empty value, key by key</div>
+    <div class="arrow">→</div><div class="step c-purple"><b>Compaction</b>older records of those keys are dropped</div>
+  </div>
+  <p class="lead mt">Until compaction runs, the old masked values are still in the log: the delay is part of what you promise.</p>
+  <aside class="notes"><p>Consumers that keep their own copies must apply the update too; that is why the erasure travels as a change and not as a side request. Lab 2.3 measures the hashed contact in the log before and after compaction.</p></aside>
+</section>
+
+<section class="slide" id="retention-purpose" data-lo="LO3" data-minutes="4">
+  <div class="kicker">Retention</div>
+  <h2>Keep the log as long as the stated purpose needs, and no longer</h2>
+  <table class="t small">
+    <tr><th>Purpose</th><th>Topic settings</th></tr>
+    <tr><td>Reconcile for seven days</td><td>compact by key; delete after seven days; tombstones kept a day</td></tr>
+    <tr><td>Replay to rebuild a replica</td><td>compact by key: the latest state of each row is enough</td></tr>
+    <tr><td>Audit of every change</td><td>a separate, access-controlled store, not the shared topic</td></tr>
+  </table>
+  <aside class="notes"><p>The data protection officer approves the purpose and the period; the engineer sets the configuration to match. The replication slot is retention too, on the source side: drop the slots no one reads.</p></aside>
+</section>
+
+<section class="slide" id="before-images" data-lo="LO3" data-minutes="2">
+  <div class="kicker">Before images</div>
+  <h2>A full before image copies the old values again</h2>
+  <p class="lead">With the full row in "before", every update re-publishes the previous contact details, the erased ones included.</p>
+  <ul class="bullets">
+    <li>Key-only before images are the default of most databases</li>
+    <li>Ask for full before images only for tables without personal fields</li>
+  </ul>
+  <aside class="notes"><p>In PostgreSQL, REPLICA IDENTITY FULL makes the before image the whole old row; Debezium documents it for consumers that need old values. Useful for auditing a status column, harmful for a contact column.</p></aside>
+</section>
+
+<section class="slide" id="check-erasure" data-lo="LO3" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which design meets the rule for a merchant contacts table?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3">
+    <p class="lead">Merchant contact names and phones change; finance needs to match merchants across systems for 30 days.</p>
+    <div class="opts">
+      <div class="opt" data-why="The raw values reach the log, every replica and every backup before any consumer can mask them">Publish the raw values and let each consumer mask them</div>
+      <div class="opt" data-why="A plain hash of a phone number is reversed by hashing every possible number">A plain hash of the phone, kept on a compacted topic forever</div>
+      <div class="opt" data-ok>A keyed hash at capture, the name dropped, compacted, nothing kept past 30 days</div>
+      <div class="opt" data-why="Dropping both fields leaves finance nothing to match on, so the purpose fails">Drop the phone and the name entirely, and keep every other field of the table for a year</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Matching needs equal values to stay equal (keyed hash); nobody needs the name (drop it); the purpose sets the period (30 days).</div>
+  </div>
+  <aside class="notes"><p>Ask who approves the 30 days: the data protection officer, with finance as the requester; not the engineer who configures the topic.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-2-3" data-auto="lab" data-lab="2.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded line. Remind participants that the .env value is a course value, labelled as not a secret, and that a real key never goes into a repository or an assistant.</p></aside>
 </section>
 
 <!-- Session 4 -->
 
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1"></section>
 
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="dual-write" data-lo="LO3" data-minutes="4">
+  <div class="kicker">When you own the service</div>
+  <h2>Writing to the database and then to the log is two writes, and a crash can split them</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-coral"><h4>Commit, then publish</h4><p class="small mb0">A crash in between: the merchant is saved, nobody hears of it.</p></div>
+    <div class="card c-amber"><h4>Publish, then commit</h4><p class="small mb0">A crash in between, or a rollback: everybody hears of a merchant that does not exist.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>The parallel example is a merchant sign-up service; the lab does the same with orders. There is no order of the two writes that is safe, because there is no transaction across a database and a broker.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="outbox" data-lo="LO3" data-minutes="4">
+  <div class="kicker">The outbox</div>
+  <h2>Write the row and its event in one database transaction; publish the event afterwards</h2>
+  <div class="cols cols-2">
+    <pre class="code" data-file="sign_up.sql"><code class="language-sql">BEGIN;
+INSERT INTO merchants (...) VALUES (...);
+INSERT INTO outbox (id, aggregatetype,
+  aggregateid, type, payload)
+VALUES ('E-...', 'merchant', 'M-021',
+  'merchant_signed_up', '{...}');
+COMMIT;</code></pre>
+    <ul class="bullets">
+      <li>Both rows are saved, or neither</li>
+      <li>A relay, or a change data capture connector, reads the outbox and publishes</li>
+      <li>The event id travels with the event</li>
+    </ul>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>The column names are those Debezium's outbox event router expects: id, aggregatetype, aggregateid, type and payload; it routes each row to a topic named outbox.event. followed by the aggregate type, by default.</p></aside>
+</section>
+
+<section class="slide" id="relay" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Publishing</div>
+  <h2>The relay publishes, then marks the row done: at least once</h2>
+  <ul class="bullets">
+    <li>A crash after publishing and before marking: the row is published again</li>
+    <li>Consumers drop repeats by the event id</li>
+    <li>With log-based capture of the outbox table, the connector is the relay</li>
+  </ul>
+  <aside class="notes"><p>Day 1 again: handle, then commit, gives at least once. The outbox moves the problem from "lost events" (unrecoverable) to "repeated events" (recognisable by id).</p></aside>
+</section>
+
+<section class="slide" id="outbox-hygiene" data-lo="LO3" data-minutes="2">
+  <div class="kicker">Housekeeping</div>
+  <h2>Keep the outbox small: remove a row once it is published</h2>
+  <p class="lead">An outbox that grows forever slows every insert and becomes a second copy of the data, personal fields included.</p>
+  <aside class="notes"><p>With a polling relay, delete after publishing. With log-based capture, the row can be removed soon after insertion because the event is already in the database's log; check your connector's documentation for the pattern it supports.</p></aside>
+</section>
+
+<section class="slide" id="event-payload" data-lo="LO3" data-minutes="2">
+  <div class="kicker">Event design</div>
+  <h2>An outbox event says what happened in business terms, not which columns changed</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Outbox event</h4><p class="small mb0"><code>merchant_signed_up</code> with the fields consumers need, designed and versioned by the owning team.</p></div>
+    <div class="card c-cyan"><h4>Table change event</h4><p class="small mb0">The row before and after: exact, but shaped by the table, and it changes when the table does.</p></div>
+  </div>
+  <aside class="notes"><p>Both have their place: change data capture for services you cannot change, the outbox for those you own and want to publish a stable contract from. Contract versioning in depth is DEV-DAT-204's subject.</p></aside>
+</section>
+
+<section class="slide" id="when-outbox" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Choosing</div>
+  <h2>Outbox or capture of the table?</h2>
+  <table class="t small">
+    <tr><th>Situation</th><th>Choice</th></tr>
+    <tr><td>You cannot change the service</td><td>capture the table</td></tr>
+    <tr><td>You own the service and consumers want business events</td><td>outbox</td></tr>
+    <tr><td>Consumers need every column change for a replica</td><td>capture the table</td></tr>
+  </table>
+  <aside class="notes"><p>Keep it short; the lab makes the case with numbers.</p></aside>
+</section>
+
+<section class="slide" id="check-outbox" data-lo="LO3" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>What does the outbox guarantee?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3">
+    <p class="lead">Merchant sign-ups use an outbox; the relay publishes each row, then deletes it, and sometimes crashes in between.</p>
+    <div class="opts">
+      <div class="opt" data-ok>No sign-up without its event, and possibly an event twice</div>
+      <div class="opt" data-why="The relay can publish a row and die before deleting it, so repeats remain possible">Every event exactly once, with nothing lost</div>
+      <div class="opt" data-why="The row and the event are written in one transaction: neither exists without the other">An event can be lost when the database commit fails after the relay has already published</div>
+      <div class="opt" data-why="A rolled-back transaction leaves no outbox row, so no event is published for it">An event for a sign-up that was rolled back</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> One transaction makes the row and its event inseparable; the relay's crash window makes delivery at least once.</div>
+  </div>
+  <aside class="notes"><p>Follow up: which id lets the consumer drop the repeat? The outbox row's id, which is the event id.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-2-4" data-auto="lab" data-lab="2.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>An addition, not graded. If time is short, run the given dual write and the reference relay together and spend the time on the comparison.</p></aside>
 </section>
 
-<section class="slide" id="wrap-up">
-  <div class="kicker">Day 2 · wrap-up</div>
-  <h2>Three things to keep</h2>
-  <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-  </div>
-</section>
-
-<section class="slide dark" id="next" data-label="Next">
-  <div class="kicker">Next</div>
-  <h2>Day 3: REPLACE: the theme of this unit, in a few words</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+<section class="slide" id="wrap-up" data-minutes="2">
+  <div class="kicker">Day 2</div>
+  <h2>What today built</h2>
+  <ul class="bullets">
+    <li>Capture from the database's log: every state, every delete, in commit order</li>
+    <li>A snapshot joined to the stream at the right position, proven by a replay checksum</li>
+    <li>Personal fields masked or dropped at capture, erasure carried downstream, retention set to purpose</li>
+    <li>An outbox where you own the service: nothing lost, repeats recognisable</li>
+  </ul>
+  <div class="callout note mt"><b>Tomorrow.</b> Time: event time against arrival time, windows, watermarks and state. The windows labs are AI-off.</div>
+  <aside class="notes"><p>Check the graded 2.1 to 2.3 PASSes. Self-study tonight: the Day 3 reading in the README.</p></aside>
 </section>

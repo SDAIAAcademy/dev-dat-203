@@ -1,37 +1,59 @@
 <article class="lab" data-lab="2.1">
   <div class="box goal">
     <h3>Goal</h3>
-    <p>REPLACE: by the end, participants can …</p>
+    <p>The payments database captured twice while its service runs: once by polling on <code>updated_at</code>, once from its change journal. Evidence: the log-based replica equals the table row for row; the poller never saw a delete, kept rows the table no longer has, and missed states that lasted less than its interval.</p>
   </div>
 
   <h2>What you need</h2>
   <ul>
-    <li>REPLACE: the files, the tool and the account the lab uses</li>
+    <li>The kit's payments database (SQLite), whose change journal is kept by the database itself: you do not change the service's code</li>
+    <li>AI policy: <b>tutor</b></li>
+    <li>Graded: the line <i>Capture changes from a payments database</i> (Labs 2.1 to 2.3) counts 6% of the course; start each with your seed, <code>--seed N</code></li>
   </ul>
 
   <div class="step">
-    <h3>REPLACE: the first step <span class="min">15 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
-    <div class="prompt" data-tool="Distributed log">REPLACE: the prompt participants copy, with the parts they change in <span class="ph">colour</span></div>
+    <h3>Start the lab and run the payments workload <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 2.1 --seed N
+uv run --project labs labs/kit/lab.py run 2.1</code></pre>
+    <p>The service authorises, captures, fails and refunds payments, and deletes failed attempts soon after. Both captures wake every six transactions.</p>
   </div>
 
   <div class="step">
-    <h3>REPLACE: the second step <span class="min">10 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
+    <h3>Write poll() <span class="min">8 min</span></h3>
+    <p>Query-based capture: the rows whose <code>updated_at</code> is greater than the last value seen, and the new last value. It is the query most teams write first.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write read_log() <span class="min">10 min</span></h3>
+    <p>Log-based capture: every journal entry after the last position read, page by page with <code>db.read_changes()</code> until none is left, and the last position. Each entry has an operation, a before and an after image, a position (<code>lsn</code>) and a transaction id.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare both captures with the truth <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 2.1</code></pre>
+    <p>The table compares authorised states seen, deletes seen, and rows still in each replica that the table no longer has.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 2.1</code></pre>
   </div>
 
   <div class="step stretch">
     <h3>✱ Stretch</h3>
-    <p>REPLACE: an extension for those who finish early</p>
+    <p>Poll twice as often: which misses remain, and why?</p>
   </div>
 
   <h2>Check yourself</h2>
   <ol class="checks">
-    <li>REPLACE: a question that shows the lab worked</li>
+    <li>Why can no poll interval, however short, see a delete?</li>
+    <li>Which authorised states did the poller miss, and what happened to those rows before it woke?</li>
+    <li>The journal grows while no one reads it. What does that cost the database, and who decides how long it may grow?</li>
   </ol>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>REPLACE: the answer key, the traps and the common errors</p>
+    <p>Seed 203, 520 transactions and 88 wake-ups: the poller saw 124 authorised states against 329 in the journal, 0 deletes against 55, and its replica kept 35 rows deleted at the source. The log-based replica equals the table.</p>
+    <p>Traps: <code>&gt;=</code> instead of <code>&gt;</code> on <code>updated_at</code> (repeats, harmless here, a cost elsewhere); reading one page of the journal only. The third question leads to Session 2.3: a replication slot keeps the database's log until the connector confirms it, so a stopped connector fills the disk.</p>
   </details>
 </article>

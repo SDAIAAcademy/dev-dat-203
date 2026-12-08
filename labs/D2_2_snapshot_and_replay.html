@@ -1,37 +1,57 @@
 <article class="lab" data-lab="2.2">
   <div class="box goal">
     <h3>Goal</h3>
-    <p>REPLACE: by the end, participants can …</p>
+    <p>A connector that starts with a snapshot while the service keeps writing, then streams every change from the right position, with deletes followed by tombstones and the column added half way through. Evidence: the table rebuilt from the topic alone has the same checksum as the source.</p>
   </div>
 
   <h2>What you need</h2>
   <ul>
-    <li>REPLACE: the files, the tool and the account the lab uses</li>
+    <li>The payments database after its old journal was recycled: a new connector cannot start from the beginning</li>
+    <li>AI policy: <b>tutor</b>. Graded with Labs 2.1 and 2.3: start with your seed</li>
   </ul>
 
   <div class="step">
-    <h3>REPLACE: the first step <span class="min">15 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
-    <div class="prompt" data-tool="Distributed log">REPLACE: the prompt participants copy, with the parts they change in <span class="ph">colour</span></div>
+    <h3>Start the lab and read the change event format <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 2.2 --seed N</code></pre>
+    <p>In <code>work.py</code>, <code>emit()</code> (given) publishes one journal entry as a change event: <code>op</code> is r, c, u or d; then <code>before</code>, <code>after</code> and the source position. After a delete it publishes a tombstone, and a schema change goes to its own topic.</p>
   </div>
 
   <div class="step">
-    <h3>REPLACE: the second step <span class="min">10 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
+    <h3>Write snapshot_then_stream() <span class="min">13 min</span></h3>
+    <p>Read the snapshot page by page as <code>r</code> events while the service keeps going (<code>service.tick()</code> after each page), then stream from the right position until the service is done. Which position is right is the point of the lab: decide it before you write the first line.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write replay() with deletes and the new column <span class="min">10 min</span></h3>
+    <p>Rebuild the table from the topic alone, from offset 0: upsert the after image of r, c and u, delete on d, skip tombstones, and add a column the first time an after image carries it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare the checksums <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 2.2</code></pre>
+    <p>The run prints the operations published, the position the stream started after, and the checksums of the source table and the replica.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 2.2</code></pre>
   </div>
 
   <div class="step stretch">
     <h3>✱ Stretch</h3>
-    <p>REPLACE: an extension for those who finish early</p>
+    <p>Read the position after the snapshot instead of before: which changes go missing?</p>
   </div>
 
   <h2>Check yourself</h2>
   <ol class="checks">
-    <li>REPLACE: a question that shows the lab worked</li>
+    <li>A row changed while its page was being read: which events of the topic carry that change, and why does the replay end right anyway?</li>
+    <li>What does a consumer of a compacted topic lose if the tombstone is never published?</li>
+    <li>Why did the replay need nothing but the topic?</li>
   </ol>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>REPLACE: the answer key, the traps and the common errors</p>
+    <p>The position is read before the snapshot: changes made during the snapshot are then streamed again and applied after it, which is harmless because they are upserts of the later state. Seed 203: 394 snapshot rows, stream after position 643; ops r 394, c 281, u 298, d 44 and 44 tombstones; the replica's 629 rows have the source's checksum. This is the order Debezium's snapshot follows: it reads the log position, then the rows, then streams from the position.</p>
+    <p>Traps: position read after the snapshot (changes made during it are lost); forgetting to tick the service during the snapshot (it works, and teaches nothing); creating the new column from the source's schema instead of from the event.</p>
   </details>
 </article>

@@ -121,8 +121,11 @@ questions test the other four against the participant's own code.
   repository, so a participant could copy one and run it on their seed. The labs are graded on
   evidence shown in the room, as practice towards the two components that establish authenticity:
   the AI-off supervised check, which asks for the same reasoning on new timelines without a
-  computer, and the capstone, whose pipeline and suite no lab solution contains and whose recovery
-  is shown live after the assessor's kill. The check and the capstone together carry 70% and each
+  computer, and the capstone. Its starter gives the loader (Lab 4.2's design), and its view
+  builds on Lab 4.4's, but it must also survive a crash between the table and the view, which no
+  lab solution does; the new source, the reports, the correctness suite and the decision record
+  are the participant's own, and the recovery is shown live after the assessor's kill. The check
+  and the capstone together carry 70% and each
   needs 60%, so copied lab work cannot pass the course on its own.
 - **Not written yet:** the supervised AI-off check, its paper and its key. The capstone deck marks
   its 40-minute slot.
@@ -213,8 +216,9 @@ the container stack named in the prerequisites is not used by any lab. Times pri
 are measured on the computer that runs them.
 
 **Sources not read in this build.** The PDPL and the NDMO standards are cited by name and
-address only: their pages refused automated fetching, so no slide or lab quotes or paraphrases
-them. The masking, deletion and retention practices in the course follow the catalog entry's
+address only. Their text was not read in this build (the documents refused automated reading;
+the link check found both addresses answering, but the NDMO address was not opened to confirm it
+holds the standards), so no slide or lab quotes or paraphrases them. The masking, deletion and retention practices in the course follow the catalog entry's
 responsible-use statement and the GenAI guideline's section 3.5.
 
 ## Prerequisites

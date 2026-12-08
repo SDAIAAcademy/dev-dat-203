@@ -1,0 +1,32 @@
+[
+ {
+  "need": "N1: the dispatch screen and a new billing service both need every delivered event; billing is switched on a month later and must start from the oldest retained event",
+  "shape": "log",
+  "guarantee": "at-least-once",
+  "why": "two independent readers and a late starter need records kept after reading and their own positions; billing makes its writes idempotent by event id"
+ },
+ {
+  "need": "N2: every courier's end-of-shift summary must be rendered by one of eight identical workers; rendering one twice only wastes a few seconds",
+  "shape": "queue",
+  "guarantee": "at-least-once",
+  "why": "work is shared among competing workers and nobody needs the job after it is done; a redelivered job is harmless"
+ },
+ {
+  "need": "N3: courier zone pings feed the live map every few seconds; a lost ping is replaced by the next one",
+  "shape": "log",
+  "guarantee": "at-most-once",
+  "why": "losing one reading costs nothing and the map wants the newest position fast; retries and redelivery would only add stale points"
+ },
+ {
+  "need": "N4: each merchant is charged monthly from the delivered events: no delivery may be missed and none charged twice",
+  "shape": "log",
+  "guarantee": "exactly-once-effect",
+  "why": "the charge must be replayable from the record of deliveries and must count each event id once, so at-least-once delivery plus an idempotent, transactional sink"
+ },
+ {
+  "need": "N5: proof-of-delivery photos are resized by any free worker; a failed resize is retried until it succeeds",
+  "shape": "queue",
+  "guarantee": "at-least-once",
+  "why": "independent tasks for a pool of workers with retry on failure; resizing twice gives the same file"
+ }
+]

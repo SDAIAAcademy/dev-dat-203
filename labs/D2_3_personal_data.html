@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 2.3 · Capture changes from a payments database (part 3 of 3) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D2_3_personal_data.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day2.html#lab-2-3">Back to the slides</a></nav></div>
+<span class="tag">Lab 2.3</span>
+<h1>Capture changes from a payments database (part 3 of 3)</h1>
+<p>Mask payer contacts and drop card tokens at capture, carry the erasure request downstream, and set compaction and retention so the old values leave the log</p>
+<div class="meta"><span>35 minutes</span><span>Day 2</span><span>Session 3: Personal data in change streams</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="2.3">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>A change stream of payments that never carries a raw contact detail or a card token, a topic whose cleanup and retention match its stated purpose, and evidence that one customer's erasure request and every deleted payment are gone from the log after compaction.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The purpose of the stream, at the top of <code>work.py</code>: reconcile payments with deliveries for seven days</li>
+    <li>The masking key, read from <code>DD203_MASK_KEY</code> or from a <code>.env</code> file in the lab's folder: it is a course value, not a secret, and never appears in code</li>
+    <li>AI policy: <b>tutor</b>. Graded with Labs 2.1 and 2.2: start with your seed</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab; create .env from the example; read the erasure request <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 2.3 --seed N
+cp ../dd203-labs/2.3/.env.example ../dd203-labs/2.3/.env</code></pre>
+    <p>The <code>cp</code> line runs as typed in a Unix shell and in Windows PowerShell. The workload carries one erasure request: a customer's contact details are set to empty in the payments table.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write mask() <span class="min">10 min</span></h3>
+    <p>Replace the payer's phone and e-mail with a keyed hash, so that equal values still match each other and nobody without the key can reverse or guess them; drop the card token. The docstring gives the exact form.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write configure_topic() <span class="min">8 min</span></h3>
+    <p>Compaction keeps the latest change of each payment; tombstones are kept one day so that consumers see deletes; nothing is kept longer than the purpose's seven days.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run capture and compaction; read the evidence <span class="min">8 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 2.3</code></pre>
+    <p>The run captures the workload, compacts the topic two days later, and scans every file of the log for raw values and for the erased customer's hashed contact, before and after.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 2.3</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Plan a rotation of the masking key: what happens to joins on the masked field?</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Why a keyed hash and not a plain hash of the phone number?</li>
+    <li>Before compaction the erased customer's hashed contact was still in the log. Which records carried it, and which record removed it?</li>
+    <li>Why does the given capture publish only the key in the before image?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203: 1,190 records compacted to 629; the erased customer's hashed contact appears twice before compaction and not at all after; no raw value anywhere. Masking at capture is the catalog's responsible-use statement in practice: the raw value never reaches the log, so there is nothing to purge downstream.</p>
+    <p>Traps: a plain SHA-256 of a phone number (a few million guesses reverse it); masking in the consumer (the log already holds the raw value); retention longer than the purpose "to be safe". A full before image (PostgreSQL's REPLICA IDENTITY FULL) would copy the old contact into the log on every update, the erasure included: say so when answering the third question. Keep segregation of duties in view: the data protection officer approves the purpose and the retention; the engineer configures them.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D2_2_snapshot_and_replay.html" rel="prev">← Previous lab</a><a href="D2_4_outbox.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"2.3","title":"Capture changes from a payments database (part 3 of 3)","summary":"Mask payer contacts and drop card tokens at capture, carry the erasure request downstream, and set compaction and retention so the old values leave the log","minutes":35,"day":2,"unit":"Day 2","session":3,"deck":"../slides/day2.html#lab-2-3","prev":"D2_2_snapshot_and_replay.html","next":"D2_4_outbox.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

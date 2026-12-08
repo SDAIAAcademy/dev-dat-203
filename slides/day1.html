@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 1 · Logs, queues and events · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="day1.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Streaming and Change Data Capture" data-track="ai-engineering" data-day="Day 1">
+<section class="slide title" id="title" data-auto="title" data-minutes="1" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Streaming and Change Data Capture</div>
+  <h1>Logs, queues and events</h1>
+  <p class="lead mt">Day 1: Four sessions on the log: delivery guarantees, partitions and keys, consumer groups, and event schemas</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>4 sessions · 4 labs</span><span>DEV-DAT-203</span></div>
+  <aside class="notes"><p>Welcome the room and introduce yourself. Ask who has seen a dashboard count something twice after an outage, or miss a change that a nightly export never saw. This course is about making those failures impossible to miss and then impossible to happen.</p><p>Rhythm of each day: four one-hour sessions, each 25 or 30 minutes of ideas and a lab of 30 or 35 minutes. Breaks are yours to call (press B).</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1" data-label="Agenda" data-n="2">
+  <div class="kicker">Today</div>
+  <h2>Logs, queues and events</h2>
+  <div class="agenda"><div class="item"><div><b>Session 1 · Logs, queues and delivery guarantees</b><small>A queue forgets what it delivered; a log keeps it for every reader. Three guarantees, and what each costs</small></div></div><div class="item"><div><b>Session 2 · Partitions, keys and offsets</b><small>The partition is the unit of order and of parallel work; the key decides which partition an event joins</small></div></div><div class="item"><div><b>Session 3 · Consumer groups</b><small>A group shares the partitions among its members; committed offsets decide what a crash repeats</small></div></div><div class="item"><div><b>Session 4 · Event schemas and compatibility</b><small>A registry checks each new schema against the old ones, so producers and consumers can change at different times</small></div></div></div>
+  <aside class="notes"><p>Today is the log itself: what it keeps, how keys and partitions keep order, how a group of consumers shares the work, and how schemas change without breaking readers. Day 2 captures a database's changes into the log; Day 3 adds time and state; Day 4 makes the whole pipeline exact through crashes and lands it in a table and a view.</p></aside>
+</section>
+
+<section class="slide" id="setup-check" data-minutes="3" data-n="3">
+  <div class="kicker">Before the first lab</div>
+  <h2>Two tools, and one command that proves they work</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li><b>uv</b> runs Python and installs the one library the labs use</li>
+      <li><b>git</b> fetches the course and keeps your capstone's history</li>
+      <li>An editor with a terminal beside it, open in the course folder</li>
+      <li>No container stack: the kit's stand-ins run in plain Python</li>
+    </ul>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv --version
+git <span class="hljs-built_in">clone</span> https://github.com/SDAIAAcademy/dev-dat-203
+<span class="hljs-built_in">cd</span> dev-dat-203
+git config core.longpaths <span class="hljs-literal">true</span>
+uv run --project labs labs/kit/lab.py list</code></pre>
+  </div>
+  <div class="callout tip mt"><b>Proof.</b> <code>lab.py list</code> prints sixteen labs and the capstone starter. Every lab starts from its own supplied state, so a lab you miss never blocks the next one.</div>
+  <aside class="notes"><p>Do this before Session 1 ends. The kit writes lab folders into <code>dd203-labs</code> beside the course folder; set <code>DD203_WS</code> to put them elsewhere. The first run downloads fastavro (about a megabyte); behind a proxy, set the proxy variables first.</p><p>Say why there is no container stack: the kit has a partitioned log, a payments database with a change journal and a table format with a commit log, each small enough to read in one sitting. Every slide maps them to the real tools of the catalog's slots. The prerequisite about containers still matters for work after the course.</p></aside>
+</section>
+
+<!-- Session 1 -->
+
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1" data-n="4">
+  <div class="kicker">Session 1</div>
+  <h1>Logs, queues and delivery guarantees</h1>
+  <ul class="bullets outcomes"><li>Tell a queue from a log by what happens to a message after it is read</li><li>Say which delivery guarantee a consumer gets from the order of its two steps, process and commit</li><li>Choose a stream type and a guarantee for an integration need, and name its cost</li></ul>
+  <div class="sess-no">01</div>
+</section>
+
+<section class="slide" id="the-case" data-lo="LO1" data-minutes="3" data-n="5" data-session="1">
+  <div class="kicker">The case</div>
+  <h2>A same-day delivery company runs on events</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li>Shops and offices order a pickup; a courier delivers it the same day, in zones Z01 to Z12</li>
+      <li>Every step is an event: order created, courier assigned, picked up, delivered, cancelled</li>
+      <li>A separate payments database authorises, captures and refunds</li>
+      <li>Dispatch, billing and analytics need these events, fresh and exact</li>
+    </ul>
+    <div class="card c-teal"><h4>What goes wrong today</h4><p class="small mb0">A nightly export misses refunds made and reversed in the same day; the dispatch screen counts a delivery twice after a restart; a late event lands in the wrong hour.</p></div>
+  </div>
+  <div class="callout note mt"><b>All synthetic.</b> Merchants, couriers, customers and lockers are codes such as <code>M-003</code> or <code>C-0042</code>; people are roles; the city has no name.</div>
+  <aside class="notes"><p>Every lab replays events generated from a seed: about 1,200 orders and 60 couriers in an hour, some late, some out of order, some sent twice. The trainer issues a seed per participant for the graded labs.</p><p>Say plainly that the company, its data and its problems are invented.</p></aside>
+</section>
+
+<section class="slide" id="events-are-facts" data-lo="LO1" data-minutes="2" data-n="6" data-session="1">
+  <div class="kicker">Events</div>
+  <h2>An event is a fact that already happened, with the time it happened</h2>
+  <div class="cols cols-2">
+    <pre class="code" data-file="an event"><code class="language-json"><span class="hljs-punctuation">{</span><span class="hljs-attr">&quot;event_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;E-000731&quot;</span><span class="hljs-punctuation">,</span>
+ <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;picked_up&quot;</span><span class="hljs-punctuation">,</span>
+ <span class="hljs-attr">&quot;order_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;O-000214&quot;</span><span class="hljs-punctuation">,</span>
+ <span class="hljs-attr">&quot;courier_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;C-0042&quot;</span><span class="hljs-punctuation">,</span>
+ <span class="hljs-attr">&quot;zone&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Z05&quot;</span><span class="hljs-punctuation">,</span>
+ <span class="hljs-attr">&quot;event_time&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1260</span><span class="hljs-punctuation">}</span></code></pre>
+    <ul class="bullets">
+      <li>Named in the past tense; never changed after it is written</li>
+      <li>An id of its own, so a repeat can be recognised</li>
+      <li>The time it happened, which is not the time it arrives</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>Event time here is seconds from the start of the replay, so no clock and no time zone get in the way. The event id matters from Session 1 on: without it there is no way to tell a repeat from a second delivery.</p></aside>
+</section>
+
+<section class="slide" id="queue-or-log" data-lo="LO1" data-minutes="3" data-n="7" data-session="1">
+  <div class="kicker">Two shapes</div>
+  <h2>A queue hands each message to one worker; a log keeps every event for every reader</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>Queue</h4><p class="small mb0">A message is removed once a worker acknowledges it. Workers share the load; a reader that arrives later sees only what is left. Good for tasks.</p></div>
+    <div class="card c-teal"><h4>Log</h4><p class="small mb0">Events are appended and kept for a retention period. Each reader keeps its own position and can read again from any kept offset. Good for facts many systems need.</p></div>
+  </div>
+  <p class="lead mt">The question to ask: will a second reader, or the same reader next month, need what was already read?</p>
+  <aside class="notes"><p>Kafka is a log; consumer groups give it queue-like sharing within one group, while other groups still read everything. Classic brokers with acknowledgement and deletion are queues. Lab 1.1 sends the same events through both shapes with two readers each.</p></aside>
+</section>
+
+<section class="slide" id="three-guarantees" data-lo="LO1" data-minutes="3" data-n="8" data-session="1">
+  <div class="kicker">Delivery guarantees</div>
+  <h2>Three guarantees, named by what a crash can do</h2>
+  <div class="cols cols-3">
+    <div class="card c-amber"><h4>At most once</h4><p class="small mb0">A crash can lose a message; nothing is handled twice.</p></div>
+    <div class="card c-cyan"><h4>At least once</h4><p class="small mb0">A crash can repeat a message; nothing is lost. Kafka's default.</p></div>
+    <div class="card c-teal"><h4>Exactly once, as an effect</h4><p class="small mb0">Messages may still repeat, but the result counts each once: the sink recognises repeats or commits with its position.</p></div>
+  </div>
+  <aside class="notes"><p>The Kafka design document describes the three semantics and says that by default Kafka guarantees at-least-once delivery. "Exactly once" in this course always means the effect: the count, the charge, the row. Delivery over a network can repeat; Day 4 makes the effect exact anyway.</p></aside>
+</section>
+
+<section class="slide" id="commit-order" data-lo="LO1" data-minutes="3" data-n="9" data-session="1">
+  <div class="kicker">Where the guarantee comes from</div>
+  <h2>The order of two steps decides the guarantee: handle, and record your position</h2>
+  <div class="cols cols-2">
+    <div class="card c-amber"><h4>Commit first, then send</h4><p class="small mb0">A notification sender with ten messages dies between the steps on the fourth. It restarts after message 4: message 4 is never sent.</p></div>
+    <div class="card c-cyan"><h4>Send first, then commit</h4><p class="small mb0">Same crash. It restarts at message 4 and sends it again: eleven sends, message 4 twice, none lost.</p></div>
+  </div>
+  <div class="callout tip mt"><b>The cost.</b> At most once costs data; at least once costs repeats that someone downstream must absorb.</div>
+  <aside class="notes"><p>The counts come from <code>labs/_tools/slide_numbers.py</code> (the notification sender is an example of its own; the lab uses order events). Ask: which one would you choose for a payment confirmation message, and what would you add so the customer is not told twice?</p></aside>
+</section>
+
+<section class="slide" id="what-each-costs" data-lo="LO1" data-minutes="2" data-n="10" data-session="1">
+  <div class="kicker">Cost</div>
+  <h2>Each guarantee is paid for somewhere</h2>
+  <table class="t small">
+    <tr><th>Guarantee</th><th>Paid with</th></tr>
+    <tr><td>At most once</td><td>Lost events; cheapest, lowest latency</td></tr>
+    <tr><td>At least once</td><td>Retries and repeats; every consumer must tolerate a second copy</td></tr>
+    <tr><td>Exactly-once effect</td><td>An idempotent or transactional sink, kept state of what was applied, and slower commits</td></tr>
+  </table>
+  <aside class="notes"><p>Keep it to the trade-off: nobody picks a guarantee in the abstract; they pick what a lost or repeated event costs the business. A lost map ping costs nothing; a lost delivery costs a merchant's charge.</p></aside>
+</section>
+
+<section class="slide" id="tool-slots" data-lo="LO1 LO2" data-minutes="2" data-n="11" data-session="1">
+  <div class="kicker">Tools</div>
+  <h2>Six capability slots; the course kit stands in for each</h2>
+  <table class="t small">
+    <tr><th>Slot</th><th>Examples</th><th>In the labs</th></tr>
+    <tr><td>Distributed log</td><td>Apache Kafka, a Kafka-compatible broker</td><td>the kit's partitioned log</td></tr>
+    <tr><td>Change data capture</td><td>Debezium, database-native logical replication</td><td>a change journal in the payments database</td></tr>
+    <tr><td>Schemas with a registry</td><td>Apache Avro, Protocol Buffers</td><td>Avro through fastavro</td></tr>
+    <tr><td>Stream processor, streaming SQL</td><td>Apache Flink, Spark Structured Streaming</td><td>your own operators</td></tr>
+    <tr><td>Open table format</td><td>Apache Iceberg, Delta Lake</td><td>a table with a commit log</td></tr>
+    <tr><td>Local multi-service environment</td><td>Docker Compose, Podman</td><td>none needed</td></tr>
+  </table>
+  <aside class="notes"><p>The examples are interchangeable, as the catalog says. The stand-ins expose the mechanism that the real tools hide: you will write the commit, the checkpoint and the idempotent append yourself, then recognise them in the real tools' settings.</p></aside>
+</section>
+
+<section class="slide" id="ai-policy" data-lo="LO1" data-minutes="2" data-n="12" data-session="1">
+  <div class="kicker">AI policy</div>
+  <h2>Where an assistant may help, and where it may not</h2>
+  <div class="cols cols-3">
+    <div class="card c-coral"><h4>AI-off</h4><p class="small mb0">The supervised check, and the windows labs of Day 3.</p></div>
+    <div class="card c-amber"><h4>AI-tutor</h4><p class="small mb0">The other labs: an assistant may explain; you write the code.</p></div>
+    <div class="card c-teal"><h4>AI-full</h4><p class="small mb0">The capstone, defended live: you explain every line, including generated ones.</p></div>
+  </div>
+  <p class="lead mt">Only Public data goes into an assistant: the course's synthetic data qualifies; a real payments table never does.</p>
+  <aside class="notes"><p>The levels are the catalog's AI policy for this course. The data rule follows section 3.5 (Privacy and Security) of SDAIA's Generative AI Guidelines for Government, which limits such tools to data classified as Public; the address is in the README.</p></aside>
+</section>
+
+<section class="slide" id="check-guarantee" data-lo="LO1" data-minutes="4" data-n="13" data-session="1">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which shape and guarantee fit this need?</h2>
+  <div class="quiz" data-type="single" data-lo="LO1" data-id="check-guarantee-q1">
+    <p class="lead">Every refund must reach finance; an audit service starting next quarter must read the year's refunds. A refund recorded twice is wrong.</p>
+    <div class="opts">
+      <div class="opt" data-why="A queue removes what finance acknowledged, so the audit service starting later would find nothing" data-k="A">A queue, at least once, with finance dropping refunds it has already recorded</div>
+      <div class="opt" data-why="A crash could lose a refund for good, which the need forbids" data-k="B">A log, at most once, so no refund is ever recorded twice</div>
+      <div class="opt" data-ok data-k="C">A log kept for the year, at least once, each refund applied once by its id</div>
+      <div class="opt" data-why="Repeats are still possible after a crash; without something that recognises them, a refund is recorded twice" data-k="D">A log kept for the year, at least once, and nothing else</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A later reader needs the past: a log. Nothing may be lost: at least once. The effect must be once: the sink recognises repeats by id.</div>
+  </div>
+  <aside class="notes"><p>If the room splits between the third and fourth options, ask what happens when the finance consumer crashes after applying a refund and before committing its offset.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-1" data-auto="lab" data-lab="1.1" data-label="Lab 1.1" data-n="14" data-session="1">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.1 · 30 min</div><h2>Addition: one stream as a queue and as a log</h2><p class="lead small">Send the same order events through a queue and a log, crash a consumer between its two steps, and fill the choice table for five integration needs</p><a class="nb" href="../labs/D1_1_queue_and_log.html">D1_1_queue_and_log.html</a></div><ul class="checklist"><li>Start the lab; run the given queue and log <span class="min">5 min</span></li><li>Write consume() in both commit orders <span class="min">10 min</span></li><li>Crash every 50 events; count what is lost and what is repeated <span class="min">5 min</span></li><li>Fill choices.json for the five needs <span class="min">7 min</span></li><li>Run the check <span class="min">3 min</span></li><li class="stretch">✱ Stretch: Add a sixth need from the case and argue its row with a neighbour</li></ul></div>
+  <aside class="notes"><p>AI-tutor. The trap in <code>consume()</code> is subtle only for those who look for something complicated: the two modes differ in the order of two lines. Walk the room during the choice table; ask each pair what N4 costs.</p></aside>
+</section>
+
+<!-- Session 2 -->
+
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1" data-n="15">
+  <div class="kicker">Session 2</div>
+  <h1>Partitions, keys and offsets</h1>
+  <ul class="bullets outcomes"><li>Pick a key that keeps each entity's events in order</li><li>Read a partition's offsets and say what retention removes</li><li>Spot a hot partition from the record counts</li></ul>
+  <div class="sess-no">02</div>
+</section>
+
+<section class="slide" id="partition-unit" data-lo="LO2" data-minutes="3" data-n="16" data-session="2">
+  <div class="kicker">Partitions</div>
+  <h2>A topic is split into partitions; order holds inside a partition, not across them</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Partition 0</b>offsets 0, 1, 2, 3 …</div>
+    <div class="step c-cyan"><b>Partition 1</b>offsets 0, 1, 2 …</div>
+    <div class="step c-amber"><b>Partition 2</b>offsets 0, 1, 2, 3, 4 …</div>
+  </div>
+  <ul class="bullets mt">
+    <li>Each partition is an append-only sequence with its own offsets</li>
+    <li>Partitions are read in parallel, so two partitions' events interleave in any order</li>
+    <li>More partitions, more parallel readers; one partition, one reader per group at a time</li>
+  </ul>
+  <aside class="notes"><p>The partition is the unit of order and the unit of parallel work at the same time; every design decision of this session trades one against the other.</p></aside>
+</section>
+
+<section class="slide" id="key-to-partition" data-lo="LO2" data-minutes="3" data-n="17" data-session="2">
+  <div class="kicker">Keys</div>
+  <h2>The key picks the partition, so all events of one key stay in order</h2>
+  <div class="cols cols-2">
+    <table class="t small">
+      <tr><th>Key</th><th>of 6 partitions</th><th>of 8 partitions</th></tr>
+      <tr><td>M-003</td><td>5</td><td>3</td></tr>
+      <tr><td>M-011</td><td>0</td><td>6</td></tr>
+      <tr><td>M-017</td><td>3</td><td>3</td></tr>
+      <tr><td>M-020</td><td>1</td><td>3</td></tr>
+    </table>
+    <ul class="bullets">
+      <li>Partition = hash(key) modulo the number of partitions</li>
+      <li>Same key, same partition, as long as the count does not change</li>
+      <li>No key: records are spread for balance, and order between them is lost</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>Merchant keys under the kit's partitioner (CRC-32 of the key), computed by <code>labs/_tools/slide_numbers.py</code>; Kafka's default partitioner uses a different hash (murmur2) with the same idea. Point at M-011: with 8 partitions it moves from 0 to 6. That is why the partition count of a keyed topic is chosen once and changed with care.</p></aside>
+</section>
+
+<section class="slide" id="choose-the-key" data-lo="LO2" data-minutes="3" data-n="18" data-session="2">
+  <div class="kicker">Choosing the key</div>
+  <h2>Key by the entity whose events must stay in order, and nothing coarser</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Fine enough to spread</h4><p class="small mb0">Many keys of similar size spread evenly over the partitions.</p></div>
+    <div class="card c-coral"><h4>Coarse keys make hot partitions</h4><p class="small mb0">A few large keys send most of the traffic to a few partitions, and the busiest one sets the pace for all.</p></div>
+  </div>
+  <p class="lead mt">Ask: whose events would be wrong if read out of order? That entity is the key.</p>
+  <aside class="notes"><p>Use the merchant statement as the parallel example: merchant events must stay in order per merchant, but keying by merchant category would put most of the traffic on the few busiest categories. Lab 1.2 compares three keyings of the order events and measures both order and balance; do not give its answer here.</p></aside>
+</section>
+
+<section class="slide" id="offsets" data-lo="LO2" data-minutes="3" data-n="19" data-session="2">
+  <div class="kicker">Offsets</div>
+  <h2>An offset is a position in one partition; a reader's progress is the next offset it will read</h2>
+  <ul class="bullets">
+    <li>Offsets only grow; a record keeps its offset for as long as it is kept</li>
+    <li>Each partition has a start offset (the oldest kept) and an end offset (the next to be written)</li>
+    <li>A reader stores "next offset to read" per partition; restarting there resumes the work</li>
+  </ul>
+  <div class="callout warn mt"><b>Off by one.</b> Storing the offset of the record just handled, rather than the next, repeats that record at every restart.</div>
+  <aside class="notes"><p>The kit stores offsets as small files per group and partition so you can open them. In Kafka they live in an internal topic; the idea is identical.</p></aside>
+</section>
+
+<section class="slide" id="retention" data-lo="LO2" data-minutes="3" data-n="20" data-session="2">
+  <div class="kicker">Retention</div>
+  <h2>Retention decides how far back a reader can go</h2>
+  <div class="cols cols-2">
+    <div class="card c-cyan"><h4>Delete by time or size</h4><p class="small mb0">Old records are removed after a period or above a size; the partition's start offset moves forward.</p></div>
+    <div class="card c-purple"><h4>Compact by key</h4><p class="small mb0">Only the latest record of each key is kept; a record with an empty value, a tombstone, removes the key after a delay.</p></div>
+  </div>
+  <p class="lead mt">A consumer that falls behind the start offset has lost data: retention is a promise to your slowest reader.</p>
+  <aside class="notes"><p>Kafka's settings are retention.ms and retention.bytes for deletion, cleanup.policy=compact for compaction, and delete.retention.ms for how long tombstones stay. Day 2 uses compaction to erase personal data from the log.</p></aside>
+</section>
+
+<section class="slide" id="producer-settings" data-lo="LO2" data-minutes="3" data-n="21" data-session="2">
+  <div class="kicker">The producer</div>
+  <h2>A producer's retries can repeat a record unless the broker recognises them</h2>
+  <ul class="bullets">
+    <li><b>Acknowledgement from all in-sync replicas</b>: the write survives a broker's loss</li>
+    <li><b>Retries</b>: a timeout does not say whether the write happened, so the producer sends again</li>
+    <li><b>Idempotent producer</b>: the broker drops a retried batch it already has, per partition</li>
+  </ul>
+  <div class="callout note mt"><b>Not the whole story.</b> The idempotent producer stops repeats from its own retries, not a second send by your application after a restart: that is Day 4's work.</div>
+  <aside class="notes"><p>The Kafka design document describes the idempotent producer: a producer id and sequence numbers per partition let the broker drop duplicates of a retry. Producer settings are acks=all and enable.idempotence=true, the defaults in recent versions; check the version you run.</p></aside>
+</section>
+
+<section class="slide" id="more-partitions" data-lo="LO2" data-minutes="2" data-n="22" data-session="2">
+  <div class="kicker">Growth</div>
+  <h2>Adding partitions later moves keys, and in-flight order with them</h2>
+  <p class="lead">After the change, new records of a key may go to another partition while older ones are still being read from the old one.</p>
+  <ul class="bullets">
+    <li>Size the partition count for the parallel readers you expect, with room</li>
+    <li>If you must grow, drain first or accept a window of disorder</li>
+  </ul>
+  <aside class="notes"><p>Back to the M-011 row: from partition 0 to 6. A consumer could read a newer event of M-011 from partition 6 before an older one still waiting in partition 0.</p></aside>
+</section>
+
+<section class="slide" id="check-key" data-lo="LO2" data-minutes="4" data-n="23" data-session="2">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which key for the merchant statement events?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2" data-id="check-key-q1">
+    <p class="lead">Each merchant's statement events (opened, line added, line corrected, closed) must be read in order by parallel consumers. There are 24 merchants of similar size and six partitions.</p>
+    <div class="opts">
+      <div class="opt" data-ok data-k="A">The merchant id</div>
+      <div class="opt" data-why="Spreads perfectly but puts a merchant's lines in different partitions, so a correction can be read before its line" data-k="B">The statement line id</div>
+      <div class="opt" data-why="Keeps order but puts every merchant of one zone on one partition: few keys, hot partitions" data-k="C">The merchant's zone</div>
+      <div class="opt" data-why="No key spreads records for balance and gives no order between them at all" data-k="D">No key, for the best balance</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The entity whose events must stay in order is the merchant; 24 similar keys also spread well over six partitions.</div>
+  </div>
+  <aside class="notes"><p>The parallel of Lab 1.2's decision, on another entity. If someone argues for the zone, ask how many distinct keys that leaves and what a busy zone does to one partition.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-2" data-auto="lab" data-lab="1.2" data-label="Lab 1.2" data-n="24" data-session="2">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.2 · 35 min</div><h2>Producers, partitions and consumer groups (part 1 of 3)</h2><p class="lead small">Produce the order and courier events with a key of your choice, compare three keyings for order and balance, and apply retention</p><a class="nb" href="../labs/D1_2_keys_and_partitions.html">D1_2_keys_and_partitions.html</a></div><ul class="checklist"><li>Start the lab; read the producer and the topic settings <span class="min">5 min</span></li><li>Write key_for() and produce_all() <span class="min">12 min</span></li><li>Compare keying by order, by zone and with no key <span class="min">8 min</span></li><li>Apply retention at the end of the hour; read what is left <span class="min">5 min</span></li><li>Run the check <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Find the busiest key and its partition: would more partitions help it?</li></ul></div>
+  <aside class="notes"><p>Graded line: participants start with the seed you issue (<code>--seed N</code>). Keep a list of seeds per participant. The comparison table is the moment to stop the room for two minutes: ask one pair to read their by-zone row aloud.</p></aside>
+</section>
+
+<!-- Session 3 -->
+
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1" data-n="25">
+  <div class="kicker">Session 3</div>
+  <h1>Consumer groups</h1>
+  <ul class="bullets outcomes"><li>Explain how a group shares partitions and what a rebalance moves</li><li>Commit offsets so that a member's crash repeats records rather than losing them</li><li>Read lag per partition and say what it means</li></ul>
+  <div class="sess-no">03</div>
+</section>
+
+<section class="slide" id="group-shares" data-lo="LO2" data-minutes="3" data-n="26" data-session="3">
+  <div class="kicker">Consumer groups</div>
+  <h2>A group shares the partitions: each partition has one reader in the group at a time</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Inside a group</h4><p class="small mb0">The work is divided: queue-like. Three members, six partitions: two partitions each.</p></div>
+    <div class="card c-cyan"><h4>Across groups</h4><p class="small mb0">Every group reads everything: log-like. The dispatch screen and billing are two groups.</p></div>
+  </div>
+  <aside class="notes"><p>This is how a log gives you both shapes of Session 1. The assignment strategy decides which member gets which partition; the kit uses ranges, as Kafka's range assignor does.</p></aside>
+</section>
+
+<section class="slide" id="committed-offsets" data-lo="LO2" data-minutes="4" data-n="27" data-session="3">
+  <div class="kicker">Committed offsets</div>
+  <h2>The group remembers, per partition, the next offset to read</h2>
+  <ul class="bullets">
+    <li>A member commits after handling a batch, not after every record: commits cost a write</li>
+    <li>Whatever was handled after the last commit is handled again by the next reader</li>
+    <li>The commit interval is the size of the repeat after a crash</li>
+  </ul>
+  <div class="callout tip mt"><b>The rule of Session 1, scaled up.</b> Handle, then commit: at least once. The batch size sets how much "at least" can be.</div>
+  <aside class="notes"><p>Automatic commits on a timer can commit records that were read but not yet handled, which turns into at-most-once for those records. Many teams switch them off and commit after handling.</p></aside>
+</section>
+
+<section class="slide" id="rebalance" data-lo="LO2" data-minutes="4" data-n="28" data-session="3">
+  <div class="kicker">Rebalance</div>
+  <h2>When a member joins or dies, the group moves its partitions to the others</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Before</b>m1: 0, 1 · m2: 2, 3 · m3: 4, 5</div>
+    <div class="arrow">→</div><div class="step c-coral"><b>m3 dies</b>its last batch was handled, not committed</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>After</b>m1: 0, 1, 2 · m2: 3, 4, 5, from the committed offsets</div>
+  </div>
+  <p class="lead mt">The partitions move whole, so each key still has one reader; the uncommitted records are read again.</p>
+  <aside class="notes"><p>Lab 1.3 does exactly this with three processes. Ask before the lab: which records will appear twice in the output, and in which members' files?</p></aside>
+</section>
+
+<section class="slide" id="lag" data-lo="LO2" data-minutes="3" data-n="29" data-session="3">
+  <div class="kicker">Lag</div>
+  <h2>Lag is how far a group is behind the end of each partition</h2>
+  <ul class="bullets">
+    <li>Lag = end offset minus committed offset, per partition</li>
+    <li>Growing lag: the group handles less than arrives; steady lag: it keeps up</li>
+    <li>Lag in records is not lag in seconds: compare the oldest unread event's time with now</li>
+  </ul>
+  <aside class="notes"><p>Day 4 uses lag to decide when to slow the source down. For now: lag on one partition only usually means a hot key or a stuck member, not a slow group.</p></aside>
+</section>
+
+<section class="slide" id="order-under-parallel" data-lo="LO2" data-minutes="3" data-n="30" data-session="3">
+  <div class="kicker">Order</div>
+  <h2>Per-key order survives parallel consumers; global order does not</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Kept</h4><p class="small mb0">Each order's events in the order they were written, because one partition holds them and one member reads it.</p></div>
+    <div class="card c-coral"><h4>Not kept</h4><p class="small mb0">The order between two orders' events; the order of events by time across partitions.</p></div>
+  </div>
+  <p class="lead mt">If something needs a global order, it needs one partition, and gives up parallel reading for it.</p>
+  <aside class="notes"><p>"Order" in this session means the order of writing. Day 3 deals with events written out of event-time order, which no partition can fix.</p></aside>
+</section>
+
+<section class="slide" id="members-limit" data-lo="LO2" data-minutes="3" data-n="31" data-session="3">
+  <div class="kicker">Scaling</div>
+  <h2>A group cannot use more members than partitions</h2>
+  <ul class="bullets">
+    <li>Six partitions: a seventh member waits idle, ready to take over</li>
+    <li>A slow handler is helped by more partitions and members; a hot key is not</li>
+    <li>Work inside one key can be parallel only if order inside the key does not matter</li>
+  </ul>
+  <aside class="notes"><p>The idle member is not useless: it shortens recovery when another dies. Ask: what would help a single merchant who sends half the traffic?</p></aside>
+</section>
+
+<section class="slide" id="check-commit" data-lo="LO2" data-minutes="4" data-n="32" data-session="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What happens to these records?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2" data-id="check-commit-q1">
+    <p class="lead">A billing member commits every 50 records, after handling them. It handles records 200 to 237 of its partition, then its process is killed. Another member takes over the partition.</p>
+    <div class="opts">
+      <div class="opt" data-why="Nothing past the last commit is skipped: the new reader starts from the committed offset" data-k="A">Records 200 to 237 are lost, because the member that handled them is gone and nobody reads them again</div>
+      <div class="opt" data-why="The new member does not know what was handled, only what was committed" data-k="B">The new member starts at record 238</div>
+      <div class="opt" data-why="The group keeps committed offsets; it does not restart a partition from its beginning" data-k="C">The new member starts the partition again from offset 0</div>
+      <div class="opt" data-ok data-k="D">The new member starts at record 200, and records 200 to 237 are handled twice</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The last commit said "next is 200". Handled-but-uncommitted records are read again: at least once, with up to one batch of repeats.</div>
+  </div>
+  <aside class="notes"><p>Follow up: what must billing do about the 38 repeats? Answer on Day 4: make the effect idempotent.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-3" data-auto="lab" data-lab="1.3" data-label="Lab 1.3" data-n="33" data-session="3">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.3 · 35 min</div><h2>Producers, partitions and consumer groups (part 2 of 3)</h2><p class="lead small">Three consumer processes share the orders topic; one dies with records it has not committed; the other two take over and per-key order holds</p><a class="nb" href="../labs/D1_3_consumer_groups.html">D1_3_consumer_groups.html</a></div><ul class="checklist"><li>Start the lab; read the group and offset calls <span class="min">5 min</span></li><li>Write consume_member() <span class="min">13 min</span></li><li>Run three members, then two after one dies <span class="min">7 min</span></li><li>Read the per-key order evidence and the lag <span class="min">5 min</span></li><li>Run the check <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Make the member commit before it processes: what does the evidence show now?</li></ul></div>
+  <aside class="notes"><p>The members are real processes started by the driver. On Windows, the first start of three Python processes can take a few seconds; that is normal. If someone's output shows hundreds of repeats, they read from 0 instead of the committed offset.</p></aside>
+</section>
+
+<!-- Session 4 -->
+
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1" data-n="34">
+  <div class="kicker">Session 4</div>
+  <h1>Event schemas and compatibility</h1>
+  <ul class="bullets outcomes"><li>Register a schema and read records written with an older version</li><li>Say whether a change is backward, forward or fully compatible</li><li>Order the upgrade of producers and consumers for a compatibility mode</li></ul>
+  <div class="sess-no">04</div>
+</section>
+
+<section class="slide" id="why-schemas" data-lo="LO2" data-minutes="2" data-n="35" data-session="4">
+  <div class="kicker">Schemas</div>
+  <h2>Producers and consumers change at different times; the schema is their contract</h2>
+  <ul class="bullets">
+    <li>A log keeps old records: today's consumer reads last month's events</li>
+    <li>Each side deploys on its own schedule: a producer may be ahead of a consumer, or behind it</li>
+    <li>A schema says which fields exist, their types and their defaults</li>
+  </ul>
+  <aside class="notes"><p>JSON without a schema works until the first rename. The catalog's slot is "event schemas with a compatibility-checking registry"; Avro and Protocol Buffers are the examples. The labs use Avro through fastavro.</p></aside>
+</section>
+
+<section class="slide" id="registry" data-lo="LO2" data-minutes="3" data-n="36" data-session="4">
+  <div class="kicker">The registry</div>
+  <h2>Each record carries a schema id; the registry checks each new version before it is used</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Producer</b>registers its schema, gets an id</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>Record</b>schema id + encoded bytes</div>
+    <div class="arrow">→</div><div class="step c-purple"><b>Consumer</b>fetches the writer's schema by id, reads with its own</div>
+  </div>
+  <p class="lead mt">A new version that breaks the subject's compatibility rule is refused at registration, before any record is written with it.</p>
+  <aside class="notes"><p>Confluent's wire format puts a magic byte and a four-byte schema id before the Avro bytes; the kit stores the id beside the bytes. Versions are grouped under a subject, usually per topic.</p></aside>
+</section>
+
+<section class="slide" id="compatibility-modes" data-lo="LO2" data-minutes="4" data-n="37" data-session="4">
+  <div class="kicker">Compatibility</div>
+  <h2>Backward, forward, full: who can read whom</h2>
+  <table class="t small">
+    <tr><th>Mode</th><th>Guarantees</th><th>Upgrade first</th></tr>
+    <tr><td>BACKWARD (the registry's default)</td><td>the new schema reads data written with the previous one</td><td>consumers</td></tr>
+    <tr><td>FORWARD</td><td>the previous schema reads data written with the new one</td><td>producers</td></tr>
+    <tr><td>FULL</td><td>both</td><td>either, in any order</td></tr>
+  </table>
+  <p class="lead mt">The transitive variants check against every earlier version, not only the last.</p>
+  <aside class="notes"><p>From Confluent's schema evolution page. A good way to remember: backward means the new reader looks back at old data. Without "transitive", v3 is checked against v2 only, so v3 may fail to read v1 records still in the log.</p></aside>
+</section>
+
+<section class="slide" id="resolution" data-lo="LO2" data-minutes="3" data-n="38" data-session="4">
+  <div class="kicker">Avro resolution</div>
+  <h2>Reading with a different schema follows three rules</h2>
+  <ul class="bullets">
+    <li>A field the writer has and the reader does not: ignored</li>
+    <li>A field the reader has and the writer does not: the reader's default; no default, an error</li>
+    <li>Fields are matched by name: a rename is a removal plus an addition</li>
+  </ul>
+  <div class="callout tip mt"><b>So.</b> Add fields with defaults; remove only fields that had defaults; never rename in place.</div>
+  <aside class="notes"><p>From the Avro 1.12 specification, schema resolution. Aliases exist in Avro for renames, but registries and libraries treat them unevenly; the safe habit is to add the new name and keep the old one for a while.</p></aside>
+</section>
+
+<section class="slide" id="upgrade-order" data-lo="LO2" data-minutes="3" data-n="39" data-session="4">
+  <div class="kicker">Order of deployment</div>
+  <h2>The mode tells you which side to upgrade first</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>BACKWARD</h4><p class="small mb0">Deploy the consumers with the new schema, then the producers. Until then, new consumers read old records with defaults.</p></div>
+    <div class="card c-cyan"><h4>FORWARD</h4><p class="small mb0">Deploy the producers first: old consumers ignore the new fields they do not know.</p></div>
+  </div>
+  <aside class="notes"><p>Ask: under BACKWARD, what breaks if a producer upgrades first? A field it added (with a default, or BACKWARD would have refused it) is ignored by old consumers, so nothing. A field it removed is the risk: old consumers that need it, with no default of their own, cannot read the new records. That is why consumers go first.</p></aside>
+</section>
+
+<section class="slide" id="merchant-rename" data-lo="LO2" data-minutes="3" data-n="40" data-session="4">
+  <div class="kicker">A worked example</div>
+  <h2>The merchant team wants "category" renamed to "segment"</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>As proposed</h4><p class="small mb0">Drop <code>category</code>, add <code>segment</code> without a default: a new reader cannot read old records, and an old reader cannot read new ones. Refused under BACKWARD and FORWARD.</p></div>
+    <div class="card c-teal"><h4>Made compatible</h4><p class="small mb0">Keep <code>category</code>; add <code>segment</code> with a default. Producers fill both for a while; consumers move to <code>segment</code>; a later version drops <code>category</code> once no reader needs it.</p></div>
+  </div>
+  <aside class="notes"><p>A parallel of the lab's courier proposal, on merchant events. The lab's proposal is different in its details; participants work those out themselves.</p></aside>
+</section>
+
+<section class="slide" id="check-compat" data-lo="LO2" data-minutes="4" data-n="41" data-session="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which change does the registry accept under BACKWARD?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2" data-id="check-compat-q1">
+    <p class="lead">The merchant event schema has fields merchant_id, zone and category. Which new version passes a BACKWARD check against it?</p>
+    <div class="opts">
+      <div class="opt" data-why="A field without a default cannot be filled when the new reader reads an old record, so the check fails" data-k="A">Add opened_on, with no default</div>
+      <div class="opt" data-ok data-k="B">Add payout_day, with the default 1</div>
+      <div class="opt" data-why="A rename is a removal and an addition; the new field has no value in old records" data-k="C">Rename zone to zone_code</div>
+      <div class="opt" data-why="Changing a string to an integer cannot be resolved for old records" data-k="D">Change zone from a string to an integer</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A new reader reading an old record fills payout_day with its default. Every other change leaves the new reader without a value it needs.</div>
+  </div>
+  <aside class="notes"><p>Note that removing a field is BACKWARD-compatible too (the new reader ignores it), but not FORWARD-compatible unless it had a default. That case comes back in the lab.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-4" data-auto="lab" data-lab="1.4" data-label="Lab 1.4" data-n="42" data-session="4">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.4 · 35 min</div><h2>Producers, partitions and consumer groups (part 3 of 3)</h2><p class="lead small">Register the courier event schema, evolve it with compatible changes, see the registry refuse a breaking proposal, and read old and new records with both readers</p><a class="nb" href="../labs/D1_4_schemas.html">D1_4_schemas.html</a></div><ul class="checklist"><li>Start the lab; register v1 and read the proposal <span class="min">5 min</span></li><li>Write evolve(): v2 and v3 <span class="min">14 min</span></li><li>Try the proposal; read the refusal <span class="min">6 min</span></li><li>Read old and new records with both readers <span class="min">5 min</span></li><li>Run the check <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Set the subject to FULL and try your v3 again: what does it need?</li></ul></div>
+  <aside class="notes"><p>The registry here checks compatibility by resolving the schemas with fastavro on generated sample records, which is closer to what reading does than a rule list. Participants write their own v2 and v3 files; the refusal message comes from Avro.</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-minutes="2" data-n="43" data-session="4">
+  <div class="kicker">Day 1</div>
+  <h2>What today built</h2>
+  <ul class="bullets">
+    <li>A log, not a queue, for facts several systems need; at least once, with repeats to absorb</li>
+    <li>Keys by entity for per-key order; partitions for parallel readers; retention as a promise</li>
+    <li>Groups that share partitions and repeat what was not committed</li>
+    <li>Schemas that change without breaking readers, checked before use</li>
+  </ul>
+  <div class="callout note mt"><b>Tomorrow.</b> The payments database's changes, captured from its log without touching its code. Self-study tonight, 30 minutes: the stretch task of one of today's labs, and the practice questions on Day 1.</div>
+  <aside class="notes"><p>Collect the seeds you issued and check that each graded participant's 1.2 to 1.4 checks passed, or note who will finish in self-study.</p></aside>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"deck":{"id":"day1","kind":"day","day":1,"label":"Day 1","title":"Logs, queues and events","prev":null,"next":"day2.html","md":"day1.md","alt":{}},"sessions":[{"n":1,"label":"Session 1","title":"Logs, queues and delivery guarantees","slide":"s1","outcomes":["Tell a queue from a log by what happens to a message after it is read","Say which delivery guarantee a consumer gets from the order of its two steps, process and commit","Choose a stream type and a guarantee for an integration need, and name its cost"],"minutes":60,"lab":{"id":"1.1","title":"Addition: one stream as a queue and as a log","minutes":30,"href":"../labs/D1_1_queue_and_log.html"}},{"n":2,"label":"Session 2","title":"Partitions, keys and offsets","slide":"s2","outcomes":["Pick a key that keeps each entity's events in order","Read a partition's offsets and say what retention removes","Spot a hot partition from the record counts"],"minutes":60,"lab":{"id":"1.2","title":"Producers, partitions and consumer groups (part 1 of 3)","minutes":35,"href":"../labs/D1_2_keys_and_partitions.html"}},{"n":3,"label":"Session 3","title":"Consumer groups","slide":"s3","outcomes":["Explain how a group shares partitions and what a rebalance moves","Commit offsets so that a member's crash repeats records rather than losing them","Read lag per partition and say what it means"],"minutes":60,"lab":{"id":"1.3","title":"Producers, partitions and consumer groups (part 2 of 3)","minutes":35,"href":"../labs/D1_3_consumer_groups.html"}},{"n":4,"label":"Session 4","title":"Event schemas and compatibility","slide":"s4","outcomes":["Register a schema and read records written with an older version","Say whether a change is backward, forward or fully compatible","Order the upgrade of producers and consumers for a compatibility mode"],"minutes":60,"lab":{"id":"1.4","title":"Producers, partitions and consumer groups (part 3 of 3)","minutes":35,"href":"../labs/D1_4_schemas.html"}}],"slides":[{"id":"title","n":1,"title":"Logs, queues and events","kind":"title","session":0,"hash":"2c36ceed","md":"#### [day1#title] Logs, queues and events\n\n*SDAIA Academy · Streaming and Change Data Capture*\n\nDay 1: Four sessions on the log: delivery guarantees, partitions and keys, consumer groups, and event schemas\n\nAI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-203","notes":"Welcome the room and introduce yourself. Ask who has seen a dashboard count something twice after an outage, or miss a change that a nightly export never saw. This course is about making those failures impossible to miss and then impossible to happen.\n\nRhythm of each day: four one-hour sessions, each 25 or 30 minutes of ideas and a lab of 30 or 35 minutes. Breaks are yours to call (press B).","minutes":1,"lo":[]},{"id":"agenda","n":2,"title":"Logs, queues and events","kind":"content","session":0,"hash":"3bb2752b","md":"#### [day1#agenda] Logs, queues and events\n\n*Today*\n\n- **Session 1 · Logs, queues and delivery guarantees**: A queue forgets what it delivered; a log keeps it for every reader. Three guarantees, and what each costs\n- **Session 2 · Partitions, keys and offsets**: The partition is the unit of order and of parallel work; the key decides which partition an event joins\n- **Session 3 · Consumer groups**: A group shares the partitions among its members; committed offsets decide what a crash repeats\n- **Session 4 · Event schemas and compatibility**: A registry checks each new schema against the old ones, so producers and consumers can change at different times","notes":"Today is the log itself: what it keeps, how keys and partitions keep order, how a group of consumers shares the work, and how schemas change without breaking readers. Day 2 captures a database's changes into the log; Day 3 adds time and state; Day 4 makes the whole pipeline exact through crashes and lands it in a table and a view.","minutes":1,"lo":[]},{"id":"setup-check","n":3,"title":"Two tools, and one command that proves they work","kind":"content","session":0,"hash":"239da1b1","md":"#### [day1#setup-check] Two tools, and one command that proves they work\n\n*Before the first lab*\n\n- **uv** runs Python and installs the one library the labs use\n- **git** fetches the course and keeps your capstone's history\n- An editor with a terminal beside it, open in the course folder\n- No container stack: the kit's stand-ins run in plain Python\n\n```bash\n# file: terminal\nuv --version\ngit clone https://github.com/SDAIAAcademy/dev-dat-203\ncd dev-dat-203\ngit config core.longpaths true\nuv run --project labs labs/kit/lab.py list\n```\n\n> **Proof.** `lab.py list` prints sixteen labs and the capstone starter. Every lab starts from its own supplied state, so a lab you miss never blocks the next one.","notes":"Do this before Session 1 ends. The kit writes lab folders into `dd203-labs` beside the course folder; set `DD203_WS` to put them elsewhere. The first run downloads fastavro (about a megabyte); behind a proxy, set the proxy variables first.\n\nSay why there is no container stack: the kit has a partitioned log, a payments database with a change journal and a table format with a commit log, each small enough to read in one sitting. Every slide maps them to the real tools of the catalog's slots. The prerequisite about containers still matters for work after the course.","minutes":3,"lo":[]},{"id":"s1","n":4,"title":"Logs, queues and delivery guarantees","kind":"section","session":1,"hash":"7deeba61","md":"#### [day1#s1] Logs, queues and delivery guarantees\n\n*Session 1*\n\n- Tell a queue from a log by what happens to a message after it is read\n- Say which delivery guarantee a consumer gets from the order of its two steps, process and commit\n- Choose a stream type and a guarantee for an integration need, and name its cost","notes":"","minutes":1,"lo":["LO1"]},{"id":"the-case","n":5,"title":"A same-day delivery company runs on events","kind":"content","session":1,"hash":"c6751604","md":"#### [day1#the-case] A same-day delivery company runs on events\n\n*The case*\n\n- Shops and offices order a pickup; a courier delivers it the same day, in zones Z01 to Z12\n- Every step is an event: order created, courier assigned, picked up, delivered, cancelled\n- A separate payments database authorises, captures and refunds\n- Dispatch, billing and analytics need these events, fresh and exact\n\n- **What goes wrong today.** A nightly export misses refunds made and reversed in the same day; the dispatch screen counts a delivery twice after a restart; a late event lands in the wrong hour.\n\n> **All synthetic.** Merchants, couriers, customers and lockers are codes such as `M-003` or `C-0042`; people are roles; the city has no name.","notes":"Every lab replays events generated from a seed: about 1,200 orders and 60 couriers in an hour, some late, some out of order, some sent twice. The trainer issues a seed per participant for the graded labs.\n\nSay plainly that the company, its data and its problems are invented.","minutes":3,"lo":["LO1"]},{"id":"events-are-facts","n":6,"title":"An event is a fact that already happened, with the time it happened","kind":"content","session":1,"hash":"21e86a8a","md":"#### [day1#events-are-facts] An event is a fact that already happened, with the time it happened\n\n*Events*\n\n```json\n// file: an event\n{\"event_id\": \"E-000731\",\n \"type\": \"picked_up\",\n \"order_id\": \"O-000214\",\n \"courier_id\": \"C-0042\",\n \"zone\": \"Z05\",\n \"event_time\": 1260}\n```\n\n- Named in the past tense; never changed after it is written\n- An id of its own, so a repeat can be recognised\n- The time it happened, which is not the time it arrives","notes":"Event time here is seconds from the start of the replay, so no clock and no time zone get in the way. The event id matters from Session 1 on: without it there is no way to tell a repeat from a second delivery.","minutes":2,"lo":["LO1"]},{"id":"queue-or-log","n":7,"title":"A queue hands each message to one worker; a log keeps every event for every reader","kind":"content","session":1,"hash":"2e4a5f89","md":"#### [day1#queue-or-log] A queue hands each message to one worker; a log keeps every event for every reader\n\n*Two shapes*\n\n- **Queue.** A message is removed once a worker acknowledges it. Workers share the load; a reader that arrives later sees only what is left. Good for tasks.\n- **Log.** Events are appended and kept for a retention period. Each reader keeps its own position and can read again from any kept offset. Good for facts many systems need.\n\nThe question to ask: will a second reader, or the same reader next month, need what was already read?","notes":"Kafka is a log; consumer groups give it queue-like sharing within one group, while other groups still read everything. Classic brokers with acknowledgement and deletion are queues. Lab 1.1 sends the same events through both shapes with two readers each.","minutes":3,"lo":["LO1"]},{"id":"three-guarantees","n":8,"title":"Three guarantees, named by what a crash can do","kind":"content","session":1,"hash":"a0c57f33","md":"#### [day1#three-guarantees] Three guarantees, named by what a crash can do\n\n*Delivery guarantees*\n\n- **At most once.** A crash can lose a message; nothing is handled twice.\n- **At least once.** A crash can repeat a message; nothing is lost. Kafka's default.\n- **Exactly once, as an effect.** Messages may still repeat, but the result counts each once: the sink recognises repeats or commits with its position.","notes":"The Kafka design document describes the three semantics and says that by default Kafka guarantees at-least-once delivery. \"Exactly once\" in this course always means the effect: the count, the charge, the row. Delivery over a network can repeat; Day 4 makes the effect exact anyway.","minutes":3,"lo":["LO1"]},{"id":"commit-order","n":9,"title":"The order of two steps decides the guarantee: handle, and record your position","kind":"content","session":1,"hash":"ea781669","md":"#### [day1#commit-order] The order of two steps decides the guarantee: handle, and record your position\n\n*Where the guarantee comes from*\n\n- **Commit first, then send.** A notification sender with ten messages dies between the steps on the fourth. It restarts after message 4: message 4 is never sent.\n- **Send first, then commit.** Same crash. It restarts at message 4 and sends it again: eleven sends, message 4 twice, none lost.\n\n> **The cost.** At most once costs data; at least once costs repeats that someone downstream must absorb.","notes":"The counts come from `labs/_tools/slide_numbers.py` (the notification sender is an example of its own; the lab uses order events). Ask: which one would you choose for a payment confirmation message, and what would you add so the customer is not told twice?","minutes":3,"lo":["LO1"]},{"id":"what-each-costs","n":10,"title":"Each guarantee is paid for somewhere","kind":"content","session":1,"hash":"b981b067","md":"#### [day1#what-each-costs] Each guarantee is paid for somewhere\n\n*Cost*\n\n| Guarantee | Paid with |\n| --- | --- |\n| At most once | Lost events; cheapest, lowest latency |\n| At least once | Retries and repeats; every consumer must tolerate a second copy |\n| Exactly-once effect | An idempotent or transactional sink, kept state of what was applied, and slower commits |","notes":"Keep it to the trade-off: nobody picks a guarantee in the abstract; they pick what a lost or repeated event costs the business. A lost map ping costs nothing; a lost delivery costs a merchant's charge.","minutes":2,"lo":["LO1"]},{"id":"tool-slots","n":11,"title":"Six capability slots; the course kit stands in for each","kind":"content","session":1,"hash":"13e919f5","md":"#### [day1#tool-slots] Six capability slots; the course kit stands in for each\n\n*Tools*\n\n| Slot | Examples | In the labs |\n| --- | --- | --- |\n| Distributed log | Apache Kafka, a Kafka-compatible broker | the kit's partitioned log |\n| Change data capture | Debezium, database-native logical replication | a change journal in the payments database |\n| Schemas with a registry | Apache Avro, Protocol Buffers | Avro through fastavro |\n| Stream processor, streaming SQL | Apache Flink, Spark Structured Streaming | your own operators |\n| Open table format | Apache Iceberg, Delta Lake | a table with a commit log |\n| Local multi-service environment | Docker Compose, Podman | none needed |","notes":"The examples are interchangeable, as the catalog says. The stand-ins expose the mechanism that the real tools hide: you will write the commit, the checkpoint and the idempotent append yourself, then recognise them in the real tools' settings.","minutes":2,"lo":["LO1","LO2"]},{"id":"ai-policy","n":12,"title":"Where an assistant may help, and where it may not","kind":"content","session":1,"hash":"e66f8b35","md":"#### [day1#ai-policy] Where an assistant may help, and where it may not\n\n*AI policy*\n\n- **AI-off.** The supervised check, and the windows labs of Day 3.\n- **AI-tutor.** The other labs: an assistant may explain; you write the code.\n- **AI-full.** The capstone, defended live: you explain every line, including generated ones.\n\nOnly Public data goes into an assistant: the course's synthetic data qualifies; a real payments table never does.","notes":"The levels are the catalog's AI policy for this course. The data rule follows section 3.5 (Privacy and Security) of SDAIA's Generative AI Guidelines for Government, which limits such tools to data classified as Public; the address is in the README.","minutes":2,"lo":["LO1"]},{"id":"check-guarantee","n":13,"title":"Which shape and guarantee fit this need?","kind":"quiz","session":1,"hash":"f23cd2bd","md":"#### [day1#check-guarantee] Which shape and guarantee fit this need?\n\n*Checkpoint*\n\n**Question:** Every refund must reach finance; an audit service starting next quarter must read the year's refunds. A refund recorded twice is wrong.\n\n- A. A queue, at least once, with finance dropping refunds it has already recorded\n- B. A log, at most once, so no refund is ever recorded twice\n- C. A log kept for the year, at least once, each refund applied once by its id\n- D. A log kept for the year, at least once, and nothing else","notes":"If the room splits between the third and fourth options, ask what happens when the finance consumer crashes after applying a refund and before committing its offset.","minutes":4,"lo":["LO1"]},{"id":"lab-1-1","n":14,"title":"Addition: one stream as a queue and as a log","kind":"lab","session":1,"hash":"845ff313","md":"#### [day1#lab-1-1] Addition: one stream as a queue and as a log\n\nLab 1.1 · 30 min\n\nSend the same order events through a queue and a log, crash a consumer between its two steps, and fill the choice table for five integration needs\n\n[D1_1_queue_and_log.html](https://sdaiaacademy.github.io/dev-dat-203/labs/D1_1_queue_and_log.html)\n\n- [ ] Start the lab; run the given queue and log (5 min)\n- [ ] Write consume() in both commit orders (10 min)\n- [ ] Crash every 50 events; count what is lost and what is repeated (5 min)\n- [ ] Fill choices.json for the five needs (7 min)\n- [ ] Run the check (3 min)\n- [ ] ✱ Stretch: Add a sixth need from the case and argue its row with a neighbour","notes":"AI-tutor. The trap in `consume()` is subtle only for those who look for something complicated: the two modes differ in the order of two lines. Walk the room during the choice table; ask each pair what N4 costs.","minutes":null,"lo":[]},{"id":"s2","n":15,"title":"Partitions, keys and offsets","kind":"section","session":2,"hash":"cf4dde8f","md":"#### [day1#s2] Partitions, keys and offsets\n\n*Session 2*\n\n- Pick a key that keeps each entity's events in order\n- Read a partition's offsets and say what retention removes\n- Spot a hot partition from the record counts","notes":"","minutes":1,"lo":["LO2"]},{"id":"partition-unit","n":16,"title":"A topic is split into partitions; order holds inside a partition, not across them","kind":"content","session":2,"hash":"2194ac2e","md":"#### [day1#partition-unit] A topic is split into partitions; order holds inside a partition, not across them\n\n*Partitions*\n\n1. **Partition 0** offsets 0, 1, 2, 3 …\n2. **Partition 1** offsets 0, 1, 2 …\n3. **Partition 2** offsets 0, 1, 2, 3, 4 …\n\n- Each partition is an append-only sequence with its own offsets\n- Partitions are read in parallel, so two partitions' events interleave in any order\n- More partitions, more parallel readers; one partition, one reader per group at a time","notes":"The partition is the unit of order and the unit of parallel work at the same time; every design decision of this session trades one against the other.","minutes":3,"lo":["LO2"]},{"id":"key-to-partition","n":17,"title":"The key picks the partition, so all events of one key stay in order","kind":"content","session":2,"hash":"7fe58979","md":"#### [day1#key-to-partition] The key picks the partition, so all events of one key stay in order\n\n*Keys*\n\n| Key | of 6 partitions | of 8 partitions |\n| --- | --- | --- |\n| M-003 | 5 | 3 |\n| M-011 | 0 | 6 |\n| M-017 | 3 | 3 |\n| M-020 | 1 | 3 |\n\n- Partition = hash(key) modulo the number of partitions\n- Same key, same partition, as long as the count does not change\n- No key: records are spread for balance, and order between them is lost","notes":"Merchant keys under the kit's partitioner (CRC-32 of the key), computed by `labs/_tools/slide_numbers.py`; Kafka's default partitioner uses a different hash (murmur2) with the same idea. Point at M-011: with 8 partitions it moves from 0 to 6. That is why the partition count of a keyed topic is chosen once and changed with care.","minutes":3,"lo":["LO2"]},{"id":"choose-the-key","n":18,"title":"Key by the entity whose events must stay in order, and nothing coarser","kind":"content","session":2,"hash":"a3027b84","md":"#### [day1#choose-the-key] Key by the entity whose events must stay in order, and nothing coarser\n\n*Choosing the key*\n\n- **Fine enough to spread.** Many keys of similar size spread evenly over the partitions.\n- **Coarse keys make hot partitions.** A few large keys send most of the traffic to a few partitions, and the busiest one sets the pace for all.\n\nAsk: whose events would be wrong if read out of order? That entity is the key.","notes":"Use the merchant statement as the parallel example: merchant events must stay in order per merchant, but keying by merchant category would put most of the traffic on the few busiest categories. Lab 1.2 compares three keyings of the order events and measures both order and balance; do not give its answer here.","minutes":3,"lo":["LO2"]},{"id":"offsets","n":19,"title":"An offset is a position in one partition; a reader's progress is the next offset it will read","kind":"content","session":2,"hash":"c0b7c85e","md":"#### [day1#offsets] An offset is a position in one partition; a reader's progress is the next offset it will read\n\n*Offsets*\n\n- Offsets only grow; a record keeps its offset for as long as it is kept\n- Each partition has a start offset (the oldest kept) and an end offset (the next to be written)\n- A reader stores \"next offset to read\" per partition; restarting there resumes the work\n\n> **Off by one.** Storing the offset of the record just handled, rather than the next, repeats that record at every restart.","notes":"The kit stores offsets as small files per group and partition so you can open them. In Kafka they live in an internal topic; the idea is identical.","minutes":3,"lo":["LO2"]},{"id":"retention","n":20,"title":"Retention decides how far back a reader can go","kind":"content","session":2,"hash":"35c5d19e","md":"#### [day1#retention] Retention decides how far back a reader can go\n\n*Retention*\n\n- **Delete by time or size.** Old records are removed after a period or above a size; the partition's start offset moves forward.\n- **Compact by key.** Only the latest record of each key is kept; a record with an empty value, a tombstone, removes the key after a delay.\n\nA consumer that falls behind the start offset has lost data: retention is a promise to your slowest reader.","notes":"Kafka's settings are retention.ms and retention.bytes for deletion, cleanup.policy=compact for compaction, and delete.retention.ms for how long tombstones stay. Day 2 uses compaction to erase personal data from the log.","minutes":3,"lo":["LO2"]},{"id":"producer-settings","n":21,"title":"A producer's retries can repeat a record unless the broker recognises them","kind":"content","session":2,"hash":"d4162c42","md":"#### [day1#producer-settings] A producer's retries can repeat a record unless the broker recognises them\n\n*The producer*\n\n- **Acknowledgement from all in-sync replicas**: the write survives a broker's loss\n- **Retries**: a timeout does not say whether the write happened, so the producer sends again\n- **Idempotent producer**: the broker drops a retried batch it already has, per partition\n\n> **Not the whole story.** The idempotent producer stops repeats from its own retries, not a second send by your application after a restart: that is Day 4's work.","notes":"The Kafka design document describes the idempotent producer: a producer id and sequence numbers per partition let the broker drop duplicates of a retry. Producer settings are acks=all and enable.idempotence=true, the defaults in recent versions; check the version you run.","minutes":3,"lo":["LO2"]},{"id":"more-partitions","n":22,"title":"Adding partitions later moves keys, and in-flight order with them","kind":"content","session":2,"hash":"98933759","md":"#### [day1#more-partitions] Adding partitions later moves keys, and in-flight order with them\n\n*Growth*\n\nAfter the change, new records of a key may go to another partition while older ones are still being read from the old one.\n\n- Size the partition count for the parallel readers you expect, with room\n- If you must grow, drain first or accept a window of disorder","notes":"Back to the M-011 row: from partition 0 to 6. A consumer could read a newer event of M-011 from partition 6 before an older one still waiting in partition 0.","minutes":2,"lo":["LO2"]},{"id":"check-key","n":23,"title":"Which key for the merchant statement events?","kind":"quiz","session":2,"hash":"6b1973b4","md":"#### [day1#check-key] Which key for the merchant statement events?\n\n*Checkpoint*\n\n**Question:** Each merchant's statement events (opened, line added, line corrected, closed) must be read in order by parallel consumers. There are 24 merchants of similar size and six partitions.\n\n- A. The merchant id\n- B. The statement line id\n- C. The merchant's zone\n- D. No key, for the best balance","notes":"The parallel of Lab 1.2's decision, on another entity. If someone argues for the zone, ask how many distinct keys that leaves and what a busy zone does to one partition.","minutes":4,"lo":["LO2"]},{"id":"lab-1-2","n":24,"title":"Producers, partitions and consumer groups (part 1 of 3)","kind":"lab","session":2,"hash":"191580a7","md":"#### [day1#lab-1-2] Producers, partitions and consumer groups (part 1 of 3)\n\nLab 1.2 · 35 min\n\nProduce the order and courier events with a key of your choice, compare three keyings for order and balance, and apply retention\n\n[D1_2_keys_and_partitions.html](https://sdaiaacademy.github.io/dev-dat-203/labs/D1_2_keys_and_partitions.html)\n\n- [ ] Start the lab; read the producer and the topic settings (5 min)\n- [ ] Write key_for() and produce_all() (12 min)\n- [ ] Compare keying by order, by zone and with no key (8 min)\n- [ ] Apply retention at the end of the hour; read what is left (5 min)\n- [ ] Run the check (5 min)\n- [ ] ✱ Stretch: Find the busiest key and its partition: would more partitions help it?","notes":"Graded line: participants start with the seed you issue (`--seed N`). Keep a list of seeds per participant. The comparison table is the moment to stop the room for two minutes: ask one pair to read their by-zone row aloud.","minutes":null,"lo":[]},{"id":"s3","n":25,"title":"Consumer groups","kind":"section","session":3,"hash":"0f0ff393","md":"#### [day1#s3] Consumer groups\n\n*Session 3*\n\n- Explain how a group shares partitions and what a rebalance moves\n- Commit offsets so that a member's crash repeats records rather than losing them\n- Read lag per partition and say what it means","notes":"","minutes":1,"lo":["LO2"]},{"id":"group-shares","n":26,"title":"A group shares the partitions: each partition has one reader in the group at a time","kind":"content","session":3,"hash":"d91933b3","md":"#### [day1#group-shares] A group shares the partitions: each partition has one reader in the group at a time\n\n*Consumer groups*\n\n- **Inside a group.** The work is divided: queue-like. Three members, six partitions: two partitions each.\n- **Across groups.** Every group reads everything: log-like. The dispatch screen and billing are two groups.","notes":"This is how a log gives you both shapes of Session 1. The assignment strategy decides which member gets which partition; the kit uses ranges, as Kafka's range assignor does.","minutes":3,"lo":["LO2"]},{"id":"committed-offsets","n":27,"title":"The group remembers, per partition, the next offset to read","kind":"content","session":3,"hash":"c66e0772","md":"#### [day1#committed-offsets] The group remembers, per partition, the next offset to read\n\n*Committed offsets*\n\n- A member commits after handling a batch, not after every record: commits cost a write\n- Whatever was handled after the last commit is handled again by the next reader\n- The commit interval is the size of the repeat after a crash\n\n> **The rule of Session 1, scaled up.** Handle, then commit: at least once. The batch size sets how much \"at least\" can be.","notes":"Automatic commits on a timer can commit records that were read but not yet handled, which turns into at-most-once for those records. Many teams switch them off and commit after handling.","minutes":4,"lo":["LO2"]},{"id":"rebalance","n":28,"title":"When a member joins or dies, the group moves its partitions to the others","kind":"content","session":3,"hash":"a6fa645c","md":"#### [day1#rebalance] When a member joins or dies, the group moves its partitions to the others\n\n*Rebalance*\n\n1. **Before** m1: 0, 1 · m2: 2, 3 · m3: 4, 5\n2. **m3 dies** its last batch was handled, not committed\n3. **After** m1: 0, 1, 2 · m2: 3, 4, 5, from the committed offsets\n\nThe partitions move whole, so each key still has one reader; the uncommitted records are read again.","notes":"Lab 1.3 does exactly this with three processes. Ask before the lab: which records will appear twice in the output, and in which members' files?","minutes":4,"lo":["LO2"]},{"id":"lag","n":29,"title":"Lag is how far a group is behind the end of each partition","kind":"content","session":3,"hash":"599e2ab9","md":"#### [day1#lag] Lag is how far a group is behind the end of each partition\n\n*Lag*\n\n- Lag = end offset minus committed offset, per partition\n- Growing lag: the group handles less than arrives; steady lag: it keeps up\n- Lag in records is not lag in seconds: compare the oldest unread event's time with now","notes":"Day 4 uses lag to decide when to slow the source down. For now: lag on one partition only usually means a hot key or a stuck member, not a slow group.","minutes":3,"lo":["LO2"]},{"id":"order-under-parallel","n":30,"title":"Per-key order survives parallel consumers; global order does not","kind":"content","session":3,"hash":"0f173d0a","md":"#### [day1#order-under-parallel] Per-key order survives parallel consumers; global order does not\n\n*Order*\n\n- **Kept.** Each order's events in the order they were written, because one partition holds them and one member reads it.\n- **Not kept.** The order between two orders' events; the order of events by time across partitions.\n\nIf something needs a global order, it needs one partition, and gives up parallel reading for it.","notes":"\"Order\" in this session means the order of writing. Day 3 deals with events written out of event-time order, which no partition can fix.","minutes":3,"lo":["LO2"]},{"id":"members-limit","n":31,"title":"A group cannot use more members than partitions","kind":"content","session":3,"hash":"63269260","md":"#### [day1#members-limit] A group cannot use more members than partitions\n\n*Scaling*\n\n- Six partitions: a seventh member waits idle, ready to take over\n- A slow handler is helped by more partitions and members; a hot key is not\n- Work inside one key can be parallel only if order inside the key does not matter","notes":"The idle member is not useless: it shortens recovery when another dies. Ask: what would help a single merchant who sends half the traffic?","minutes":3,"lo":["LO2"]},{"id":"check-commit","n":32,"title":"What happens to these records?","kind":"quiz","session":3,"hash":"57b255ef","md":"#### [day1#check-commit] What happens to these records?\n\n*Checkpoint*\n\n**Question:** A billing member commits every 50 records, after handling them. It handles records 200 to 237 of its partition, then its process is killed. Another member takes over the partition.\n\n- A. Records 200 to 237 are lost, because the member that handled them is gone and nobody reads them again\n- B. The new member starts at record 238\n- C. The new member starts the partition again from offset 0\n- D. The new member starts at record 200, and records 200 to 237 are handled twice","notes":"Follow up: what must billing do about the 38 repeats? Answer on Day 4: make the effect idempotent.","minutes":4,"lo":["LO2"]},{"id":"lab-1-3","n":33,"title":"Producers, partitions and consumer groups (part 2 of 3)","kind":"lab","session":3,"hash":"6a33f94a","md":"#### [day1#lab-1-3] Producers, partitions and consumer groups (part 2 of 3)\n\nLab 1.3 · 35 min\n\nThree consumer processes share the orders topic; one dies with records it has not committed; the other two take over and per-key order holds\n\n[D1_3_consumer_groups.html](https://sdaiaacademy.github.io/dev-dat-203/labs/D1_3_consumer_groups.html)\n\n- [ ] Start the lab; read the group and offset calls (5 min)\n- [ ] Write consume_member() (13 min)\n- [ ] Run three members, then two after one dies (7 min)\n- [ ] Read the per-key order evidence and the lag (5 min)\n- [ ] Run the check (5 min)\n- [ ] ✱ Stretch: Make the member commit before it processes: what does the evidence show now?","notes":"The members are real processes started by the driver. On Windows, the first start of three Python processes can take a few seconds; that is normal. If someone's output shows hundreds of repeats, they read from 0 instead of the committed offset.","minutes":null,"lo":[]},{"id":"s4","n":34,"title":"Event schemas and compatibility","kind":"section","session":4,"hash":"d5394c06","md":"#### [day1#s4] Event schemas and compatibility\n\n*Session 4*\n\n- Register a schema and read records written with an older version\n- Say whether a change is backward, forward or fully compatible\n- Order the upgrade of producers and consumers for a compatibility mode","notes":"","minutes":1,"lo":["LO2"]},{"id":"why-schemas","n":35,"title":"Producers and consumers change at different times; the schema is their contract","kind":"content","session":4,"hash":"8b4cd411","md":"#### [day1#why-schemas] Producers and consumers change at different times; the schema is their contract\n\n*Schemas*\n\n- A log keeps old records: today's consumer reads last month's events\n- Each side deploys on its own schedule: a producer may be ahead of a consumer, or behind it\n- A schema says which fields exist, their types and their defaults","notes":"JSON without a schema works until the first rename. The catalog's slot is \"event schemas with a compatibility-checking registry\"; Avro and Protocol Buffers are the examples. The labs use Avro through fastavro.","minutes":2,"lo":["LO2"]},{"id":"registry","n":36,"title":"Each record carries a schema id; the registry checks each new version before it is used","kind":"content","session":4,"hash":"fe519959","md":"#### [day1#registry] Each record carries a schema id; the registry checks each new version before it is used\n\n*The registry*\n\n1. **Producer** registers its schema, gets an id\n2. **Record** schema id + encoded bytes\n3. **Consumer** fetches the writer's schema by id, reads with its own\n\nA new version that breaks the subject's compatibility rule is refused at registration, before any record is written with it.","notes":"Confluent's wire format puts a magic byte and a four-byte schema id before the Avro bytes; the kit stores the id beside the bytes. Versions are grouped under a subject, usually per topic.","minutes":3,"lo":["LO2"]},{"id":"compatibility-modes","n":37,"title":"Backward, forward, full: who can read whom","kind":"content","session":4,"hash":"9289011f","md":"#### [day1#compatibility-modes] Backward, forward, full: who can read whom\n\n*Compatibility*\n\n| Mode | Guarantees | Upgrade first |\n| --- | --- | --- |\n| BACKWARD (the registry's default) | the new schema reads data written with the previous one | consumers |\n| FORWARD | the previous schema reads data written with the new one | producers |\n| FULL | both | either, in any order |\n\nThe transitive variants check against every earlier version, not only the last.","notes":"From Confluent's schema evolution page. A good way to remember: backward means the new reader looks back at old data. Without \"transitive\", v3 is checked against v2 only, so v3 may fail to read v1 records still in the log.","minutes":4,"lo":["LO2"]},{"id":"resolution","n":38,"title":"Reading with a different schema follows three rules","kind":"content","session":4,"hash":"03c1466b","md":"#### [day1#resolution] Reading with a different schema follows three rules\n\n*Avro resolution*\n\n- A field the writer has and the reader does not: ignored\n- A field the reader has and the writer does not: the reader's default; no default, an error\n- Fields are matched by name: a rename is a removal plus an addition\n\n> **So.** Add fields with defaults; remove only fields that had defaults; never rename in place.","notes":"From the Avro 1.12 specification, schema resolution. Aliases exist in Avro for renames, but registries and libraries treat them unevenly; the safe habit is to add the new name and keep the old one for a while.","minutes":3,"lo":["LO2"]},{"id":"upgrade-order","n":39,"title":"The mode tells you which side to upgrade first","kind":"content","session":4,"hash":"037d59ee","md":"#### [day1#upgrade-order] The mode tells you which side to upgrade first\n\n*Order of deployment*\n\n- **BACKWARD.** Deploy the consumers with the new schema, then the producers. Until then, new consumers read old records with defaults.\n- **FORWARD.** Deploy the producers first: old consumers ignore the new fields they do not know.","notes":"Ask: under BACKWARD, what breaks if a producer upgrades first? A field it added (with a default, or BACKWARD would have refused it) is ignored by old consumers, so nothing. A field it removed is the risk: old consumers that need it, with no default of their own, cannot read the new records. That is why consumers go first.","minutes":3,"lo":["LO2"]},{"id":"merchant-rename","n":40,"title":"The merchant team wants \"category\" renamed to \"segment\"","kind":"content","session":4,"hash":"322a0b92","md":"#### [day1#merchant-rename] The merchant team wants \"category\" renamed to \"segment\"\n\n*A worked example*\n\n- **As proposed.** Drop `category`, add `segment` without a default: a new reader cannot read old records, and an old reader cannot read new ones. Refused under BACKWARD and FORWARD.\n- **Made compatible.** Keep `category`; add `segment` with a default. Producers fill both for a while; consumers move to `segment`; a later version drops `category` once no reader needs it.","notes":"A parallel of the lab's courier proposal, on merchant events. The lab's proposal is different in its details; participants work those out themselves.","minutes":3,"lo":["LO2"]},{"id":"check-compat","n":41,"title":"Which change does the registry accept under BACKWARD?","kind":"quiz","session":4,"hash":"9b77f7fc","md":"#### [day1#check-compat] Which change does the registry accept under BACKWARD?\n\n*Checkpoint*\n\n**Question:** The merchant event schema has fields merchant_id, zone and category. Which new version passes a BACKWARD check against it?\n\n- A. Add opened_on, with no default\n- B. Add payout_day, with the default 1\n- C. Rename zone to zone_code\n- D. Change zone from a string to an integer","notes":"Note that removing a field is BACKWARD-compatible too (the new reader ignores it), but not FORWARD-compatible unless it had a default. That case comes back in the lab.","minutes":4,"lo":["LO2"]},{"id":"lab-1-4","n":42,"title":"Producers, partitions and consumer groups (part 3 of 3)","kind":"lab","session":4,"hash":"631d31a3","md":"#### [day1#lab-1-4] Producers, partitions and consumer groups (part 3 of 3)\n\nLab 1.4 · 35 min\n\nRegister the courier event schema, evolve it with compatible changes, see the registry refuse a breaking proposal, and read old and new records with both readers\n\n[D1_4_schemas.html](https://sdaiaacademy.github.io/dev-dat-203/labs/D1_4_schemas.html)\n\n- [ ] Start the lab; register v1 and read the proposal (5 min)\n- [ ] Write evolve(): v2 and v3 (14 min)\n- [ ] Try the proposal; read the refusal (6 min)\n- [ ] Read old and new records with both readers (5 min)\n- [ ] Run the check (5 min)\n- [ ] ✱ Stretch: Set the subject to FULL and try your v3 again: what does it need?","notes":"The registry here checks compatibility by resolving the schemas with fastavro on generated sample records, which is closer to what reading does than a rule list. Participants write their own v2 and v3 files; the refusal message comes from Avro.","minutes":null,"lo":[]},{"id":"wrap-up","n":43,"title":"What today built","kind":"content","session":4,"hash":"41539dc4","md":"#### [day1#wrap-up] What today built\n\n*Day 1*\n\n- A log, not a queue, for facts several systems need; at least once, with repeats to absorb\n- Keys by entity for per-key order; partitions for parallel readers; retention as a promise\n- Groups that share partitions and repeat what was not committed\n- Schemas that change without breaking readers, checked before use\n\n> **Tomorrow.** The payments database's changes, captured from its log without touching its code. Self-study tonight, 30 minutes: the stretch task of one of today's labs, and the practice questions on Day 1.","notes":"Collect the seeds you issued and check that each graded participant's 1.2 to 1.4 checks passed, or note who will finish in self-study.","minutes":2,"lo":[]}],"activities":[{"id":"check-guarantee-q1","slide":"check-guarantee","type":"single","prompt":"Every refund must reach finance; an audit service starting next quarter must read the year's refunds. A refund recorded twice is wrong.","options":[{"key":"A","text":"A queue, at least once, with finance dropping refunds it has already recorded"},{"key":"B","text":"A log, at most once, so no refund is ever recorded twice"},{"key":"C","text":"A log kept for the year, at least once, each refund applied once by its id"},{"key":"D","text":"A log kept for the year, at least once, and nothing else"}],"correct":[2],"explanation":"A later reader needs the past: a log. Nothing may be lost: at least once. The effect must be once: the sink recognises repeats by id.","misconceptions":["A queue removes what finance acknowledged, so the audit service starting later would find nothing","A crash could lose a refund for good, which the need forbids","","Repeats are still possible after a crash; without something that recognises them, a refund is recorded twice"],"lo":["LO1"]},{"id":"check-key-q1","slide":"check-key","type":"single","prompt":"Each merchant's statement events (opened, line added, line corrected, closed) must be read in order by parallel consumers. There are 24 merchants of similar size and six partitions.","options":[{"key":"A","text":"The merchant id"},{"key":"B","text":"The statement line id"},{"key":"C","text":"The merchant's zone"},{"key":"D","text":"No key, for the best balance"}],"correct":[0],"explanation":"The entity whose events must stay in order is the merchant; 24 similar keys also spread well over six partitions.","misconceptions":["","Spreads perfectly but puts a merchant's lines in different partitions, so a correction can be read before its line","Keeps order but puts every merchant of one zone on one partition: few keys, hot partitions","No key spreads records for balance and gives no order between them at all"],"lo":["LO2"]},{"id":"check-commit-q1","slide":"check-commit","type":"single","prompt":"A billing member commits every 50 records, after handling them. It handles records 200 to 237 of its partition, then its process is killed. Another member takes over the partition.","options":[{"key":"A","text":"Records 200 to 237 are lost, because the member that handled them is gone and nobody reads them again"},{"key":"B","text":"The new member starts at record 238"},{"key":"C","text":"The new member starts the partition again from offset 0"},{"key":"D","text":"The new member starts at record 200, and records 200 to 237 are handled twice"}],"correct":[3],"explanation":"The last commit said \"next is 200\". Handled-but-uncommitted records are read again: at least once, with up to one batch of repeats.","misconceptions":["Nothing past the last commit is skipped: the new reader starts from the committed offset","The new member does not know what was handled, only what was committed","The group keeps committed offsets; it does not restart a partition from its beginning",""],"lo":["LO2"]},{"id":"check-compat-q1","slide":"check-compat","type":"single","prompt":"The merchant event schema has fields merchant_id, zone and category. Which new version passes a BACKWARD check against it?","options":[{"key":"A","text":"Add opened_on, with no default"},{"key":"B","text":"Add payout_day, with the default 1"},{"key":"C","text":"Rename zone to zone_code"},{"key":"D","text":"Change zone from a string to an integer"}],"correct":[1],"explanation":"A new reader reading an old record fills payout_day with its default. Every other change leaves the new reader without a value it needs.","misconceptions":["A field without a default cannot be filled when the new reader reads an old record, so the check fails","","A rename is a removal and an addition; the new field has no value in old records","Changing a string to an integer cannot be resolved for old records"],"lo":["LO2"]}],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"day1.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

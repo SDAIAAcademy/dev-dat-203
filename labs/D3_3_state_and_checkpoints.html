@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3.3 · Windows and watermarks on late events (AI-off) (part 3 of 3) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D3_3_state_and_checkpoints.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day3.html#lab-3-3">Back to the slides</a></nav></div>
+<span class="tag">Lab 3.3</span>
+<h1>Windows and watermarks on late events (AI-off) (part 3 of 3)</h1>
+<p>Keep per-courier state across the replay, checkpoint state with positions, crash, restore and prove the results equal an uninterrupted run</p>
+<div class="meta"><span>35 minutes</span><span>Day 3</span><span>Session 3: Keyed state and checkpoints</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="3.3">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>Keyed state per courier (deliveries made, orders still open), checkpointed together with the read position, a crash, a restore from the last checkpoint, and evidence that the final state equals a run that never died.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The order events of the replay in arrival order, late and repeated ones included</li>
+    <li>AI policy: <b>off</b>. Graded with Labs 3.1 and 3.2: start with your seed</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the state the job keeps <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 3.3 --seed N</code></pre>
+    <p>Per courier: the number delivered and the sorted list of open orders. The state also keeps the event ids applied, so that a repeat changes nothing.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write update() <span class="min">10 min</span></h3>
+    <p>Apply one event, once per event id: an assignment opens the order for its courier; a delivery closes it and adds one.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write take_checkpoint() and restore() <span class="min">10 min</span></h3>
+    <p>The checkpoint holds the next position to read and the state, in one file that a crash leaves either old or new, never half written: write a new file, then rename it over the old one.</p>
+  </div>
+
+  <div class="step">
+    <h3>Crash, restore and compare checksums <span class="min">6 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 3.3
+uv run --project labs labs/kit/lab.py run 3.3 --crash-at 900</code></pre>
+    <p>The run dies at the record you choose, restarts from the last checkpoint, and compares its final state with an uninterrupted run.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 3.3</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Checkpoint the state without the position: show the double count it causes.</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Between the checkpoint at 2,500 and the crash at 2,600, what happens to the hundred records the job had applied?</li>
+    <li>Which part of the state grows without limit, and how would a real job bound it?</li>
+    <li>Why rename a new file instead of writing the checkpoint in place?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203: crash at record 2,600, restore from 2,500; 60 couriers, 1,145 deliveries, 3 orders still open; the checksums are equal. The hundred records are read again from position 2,500 and applied to the state as it was at 2,500, which is why nothing is counted twice: state and position move together, as in Flink's checkpoints, which restore the state and reset the stream positions.</p>
+    <p>Traps: saving the position after the state in two files (a crash between them double counts); <code>seen</code> kept as a set and saved with <code>json.dumps</code> (fails). Second question: the set of event ids seen; real jobs keep it with a time-to-live a little longer than the allowed lateness.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D3_2_watermarks.html" rel="prev">← Previous lab</a><a href="D3_4_stream_table_join.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"3.3","title":"Windows and watermarks on late events (AI-off) (part 3 of 3)","summary":"Keep per-courier state across the replay, checkpoint state with positions, crash, restore and prove the results equal an uninterrupted run","minutes":35,"day":3,"unit":"Day 3","session":3,"deck":"../slides/day3.html#lab-3-3","prev":"D3_2_watermarks.html","next":"D3_4_stream_table_join.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

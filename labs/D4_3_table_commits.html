@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 4.3 · Stream into a table and serve a low-latency view (part 1 of 2) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D4_3_table_commits.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day4.html#lab-4-3">Back to the slides</a></nav></div>
+<span class="tag">Lab 4.3</span>
+<h1>Stream into a table and serve a low-latency view (part 1 of 2)</h1>
+<p>Stream deliveries into the table at three commit intervals, measure freshness and files, compact, and prove the rows and the older version are unchanged</p>
+<div class="meta"><span>35 minutes</span><span>Day 4</span><span>Session 3: Streams into open table formats</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="4.3">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>The delivered events streamed into the table in micro-batches at three commit intervals, with each interval's freshness, commits and files measured; then the small files compacted, with proof that readers see the same rows and that the version before the compaction still reads as it was.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The kit's table format (<code>labs/kit/tablefmt.py</code>): read its docstring first</li>
+    <li>AI policy: <b>tutor</b></li>
+    <li>Graded: the line <i>Stream into a table and serve a low-latency view</i> (Labs 4.3 and 4.4) counts 6% of the course; start each with your seed, <code>--seed N</code></li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the table format <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 4.3 --seed N</code></pre>
+    <p>A commit is a numbered file in <code>_log/</code> listing the data files it adds and removes; a version is every file added and not removed up to it. Readers see committed versions only.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write micro_batches() <span class="min">12 min</span></h3>
+    <p>Group the delivered events, each once, by arrival time: everything arriving in one interval is committed together at the interval's end. Freshness is the commit time minus the arrival.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare the three intervals <span class="min">7 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.3</code></pre>
+    <p>For 5, 30 and 120 seconds: commits, files, median rows per file and freshness at the median and the 95th percentile, in seconds of the replay.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write compact_and_verify() <span class="min">7 min</span></h3>
+    <p>Compact the 5-second table to files of about 500 rows; compare checksums of the latest version before and after, and of the version before the compaction read afterwards.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.3
+uv run --project labs labs/kit/lab.py check 4.3</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Vacuum the orphan file of a writer killed before its commit.</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Why is the 95th percentile of freshness close to the interval itself?</li>
+    <li>What does a reader do differently with 577 small files than with 3 large ones, and what does it cost?</li>
+    <li>Why can the version before the compaction still be read, and what would make it unreadable in a real table format?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203: 5 s gives 577 commits and files, 2 rows per file, freshness 2 s at the median and 4 s at p95; 30 s gives 134, 9, 15 and 28; 120 s gives 35, 37, 56 and 113. Compaction: 577 files to 3; same rows; the older version reads the same.</p>
+    <p>Third question: the compaction commit removes files from the latest version only; the older version's files stay until snapshots are expired and unreferenced files deleted (Iceberg's expire snapshots, Delta's vacuum with its retention). Stretch: start a lab, call <code>append()</code> with a <code>before_commit</code> that raises, then <code>vacuum()</code>.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D4_2_kill_and_recover.html" rel="prev">← Previous lab</a><a href="D4_4_views_and_cost.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"4.3","title":"Stream into a table and serve a low-latency view (part 1 of 2)","summary":"Stream deliveries into the table at three commit intervals, measure freshness and files, compact, and prove the rows and the older version are unchanged","minutes":35,"day":4,"unit":"Day 4","session":3,"deck":"../slides/day4.html#lab-4-3","prev":"D4_2_kill_and_recover.html","next":"D4_4_views_and_cost.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

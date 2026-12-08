@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 4.4 · Stream into a table and serve a low-latency view (part 2 of 2) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D4_4_views_and_cost.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day4.html#lab-4-4">Back to the slides</a></nav></div>
+<span class="tag">Lab 4.4</span>
+<h1>Stream into a table and serve a low-latency view (part 2 of 2)</h1>
+<p>Keep the dispatch screen's view up to date from each commit, check it against the full SQL, measure the cost of each mode, and write a decision record for three requests</p>
+<div class="meta"><span>35 minutes</span><span>Day 4</span><span>Session 4: Views, latency budgets and running cost</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="4.4">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>The dispatch screen's view (deliveries and late deliveries per zone) kept up to date from each table commit and checked against the full SQL after every commit; the work and the running cost of each mode measured; and a decision record that chooses streaming, micro-batch or batch for three requests, with the evidence.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The three requests, in <code>decision.md</code> in the lab's folder</li>
+    <li>The course's cost assumption, printed by the run: 20 seconds of start-up per run; a streaming process holds a core all day</li>
+    <li>AI policy: <b>tutor</b>. Graded with Lab 4.3: start with your seed</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the three requests <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 4.4 --seed N</code></pre>
+    <p>R1, R2 and R3 come from the dispatch lead, finance and the head of operations: who reads the figure, how fresh it must be, how often.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write apply_increment() <span class="min">8 min</span></h3>
+    <p>Fold the rows of one commit into the view, in one transaction. The full recomputation is given; after every commit the run compares the two.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run; read the timings and the cost <span class="min">6 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.4</code></pre>
+    <p>Milliseconds per commit to keep the view up to date and to recompute it; to answer the screen from the view and with the GROUP BY; and a day's running cost of each mode in core-hours. The milliseconds are this computer's: compare them with each other.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write decision.md <span class="min">13 min</span></h3>
+    <p>For each request: the choice, the evidence from your runs of Labs 4.3 and 4.4 with numbers, what would change your mind, and who proposes and who approves, by role.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.4
+uv run --project labs labs/kit/lab.py check 4.4</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Price R1 again with a 60-second budget: what would you change?</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Why does keeping the view up to date cost less per commit than recomputing it, and when would that stop being true?</li>
+    <li>Which request does a streaming process serve that no schedule can, and what does it cost a day?</li>
+    <li>Who should approve each choice, and why not the engineer who built the pipeline?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203: 134 commits, 1,145 rows, 0 mismatches. On the reference machine, about 7 ms per commit to keep the view up to date against about 38 ms to recompute; reading the view well under a millisecond. Cost per day: 24 core-hours streaming, about 0.54 for a 15-minute micro-batch, about 0.006 for a nightly batch. A reference decision record is in <code>labs/solutions/4_4/decision.md</code>: R1 streaming, R2 batch, R3 micro-batch.</p>
+    <p>Marking the decision: the choice matters less than the evidence. Accept R1 as a short micro-batch if the participant shows that its freshness at p95 plus the view's delay stays inside 30 seconds. Insist on roles for proposing and approving, never one person for both.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D4_3_table_commits.html" rel="prev">← Previous lab</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"4.4","title":"Stream into a table and serve a low-latency view (part 2 of 2)","summary":"Keep the dispatch screen's view up to date from each commit, check it against the full SQL, measure the cost of each mode, and write a decision record for three requests","minutes":35,"day":4,"unit":"Day 4","session":4,"deck":"../slides/day4.html#lab-4-4","prev":"D4_3_table_commits.html","next":null,"alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

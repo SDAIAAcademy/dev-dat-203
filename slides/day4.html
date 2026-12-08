@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 4 · Correctness, tables and views · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="day4.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Streaming and Change Data Capture" data-track="ai-engineering" data-day="Day 4">
+<section class="slide title" id="title" data-auto="title" data-minutes="1" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Streaming and Change Data Capture</div>
+  <h1>Correctness, tables and views</h1>
+  <p class="lead mt">Day 4: Effects exactly once through crashes, dead letters and replays; streaming into a table; views, latency and cost</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>4 sessions · 4 labs</span><span>DEV-DAT-203</span></div>
+  <aside class="notes"><p>The last teaching day: from a processor that is right inside to a pipeline that is right at its ends. Crashes, repeats and bad records all come back today, this time against a table and a view that people read.</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1" data-label="Agenda" data-n="2">
+  <div class="kicker">Today</div>
+  <h2>Correctness, tables and views</h2>
+  <div class="agenda"><div class="item"><div><b>Session 1 · Delivery guarantees and idempotent sinks</b><small>What must happen once is the effect, not the delivery: an idempotent sink, or results and offsets in one transaction</small></div></div><div class="item"><div><b>Session 2 · Lag, back-pressure, dead letters and replays</b><small>Keep the pipeline moving: watch lag, slow the source down, set aside what cannot be read, and replay from offsets</small></div></div><div class="item"><div><b>Session 3 · Streams into open table formats</b><small>A micro-batch becomes a table commit: readers see all of it or none; small files are the price of freshness</small></div></div><div class="item"><div><b>Session 4 · Views, latency budgets and running cost</b><small>Keep a view up to date from each commit, measure what freshness costs, and choose streaming, micro-batch or batch per request</small></div></div></div>
+  <aside class="notes"><p>Delivery guarantees end to end and idempotent sinks; lag, back-pressure, dead letters and replays; streams into a table format; views, latency budgets and running cost, and the capstone brief.</p></aside>
+</section>
+
+<section class="slide" id="review-day3" data-lo="LO4" data-minutes="3" data-n="3">
+  <div class="kicker">Review of Day 3</div>
+  <h2>What does the side output plus the stream account for?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4" data-id="review-day3-q1">
+    <p class="lead">A windowed count of pickups per merchant runs with a watermark, allowed lateness and a side output. The batch recomputation runs the next morning.</p>
+    <div class="opts">
+      <div class="opt" data-why="Repeats are dropped by event id before counting, so they are in neither" data-k="A">Every pickup event received, repeats included</div>
+      <div class="opt" data-why="Late events within the lateness update their window; only those after it go to the side output" data-k="B">Only the events that arrived before the watermark passed their window's end</div>
+      <div class="opt" data-ok data-k="C">Every distinct pickup: window figures plus side output equal the batch</div>
+      <div class="opt" data-why="The side output is what makes the stream reconcile; it is not an error log to discard" data-k="D">Most pickups; the side output holds errors to be thrown away</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Each distinct event is either in its window's figure or in the side output, never both and never neither.</div>
+  </div>
+  <aside class="notes"><p>This is the reconciliation half of the tolerance in Lab 3.2. Ask who would read the side output in the delivery company: whoever owns the figure, the next morning.</p></aside>
+</section>
+
+<section class="slide" id="recap-table-formats" data-lo="LO5" data-minutes="2" data-n="4">
+  <div class="kicker">From DEV-DAT-201</div>
+  <h2>You have used table snapshots and compaction in batch; today a stream writes the table</h2>
+  <div class="cols cols-2">
+    <div class="card c-cyan"><h4>Already known</h4><p class="small mb0">Open table formats keep data files and a log of snapshots; readers see a snapshot; compaction rewrites small files.</p></div>
+    <div class="card c-teal"><h4>New today</h4><p class="small mb0">A commit every few seconds, made idempotent so a crashed writer can repeat it; small files as the price of freshness.</p></div>
+  </div>
+  <aside class="notes"><p>Recap only; the table-format basics are DEV-DAT-201's. The kit's table keeps the same ideas in a folder you can open: data files and a numbered commit log.</p></aside>
+</section>
+
+<!-- Session 1 -->
+
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1" data-n="5">
+  <div class="kicker">Session 1</div>
+  <h1>Delivery guarantees and idempotent sinks</h1>
+  <ul class="bullets outcomes"><li>Say why the guarantee that matters is about effects, not deliveries</li><li>Make a sink idempotent with a record of what it has counted</li><li>Store offsets with the results in one transaction</li></ul>
+  <div class="sess-no">01</div>
+</section>
+
+<section class="slide" id="effects" data-lo="LO5" data-minutes="3" data-n="6" data-session="1">
+  <div class="kicker">End to end</div>
+  <h2>What must happen once is the effect: the count, the row, the charge</h2>
+  <p class="lead">Messages will be delivered more than once somewhere between the source and the result; the result must still count each one once.</p>
+  <ul class="bullets">
+    <li>From source to log: the producer's retries</li>
+    <li>Inside the processor: restored state, Day 3</li>
+    <li>From processor to result: this session</li>
+  </ul>
+  <aside class="notes"><p>Kafka's design document separates the producer's guarantee from the consumer's, and says the consumer's exactly-once depends on storing its position together with its output. That last part is the session.</p></aside>
+</section>
+
+<section class="slide" id="where-repeats" data-lo="LO5" data-minutes="2" data-n="7" data-session="1">
+  <div class="kicker">Where repeats come from</div>
+  <h2>Three sources of repeats, each needing its own protection</h2>
+  <table class="t small">
+    <tr><th>Source</th><th>Protection</th></tr>
+    <tr><td>The producer sends again after a timeout</td><td>the event id, recognised by the sink</td></tr>
+    <tr><td>A consumer crashes after writing, before committing</td><td>results and position in one transaction</td></tr>
+    <tr><td>Someone replays a topic on purpose</td><td>both of the above</td></tr>
+  </table>
+  <aside class="notes"><p>Keep the two protections apart in the room's mind: one recognises the same event, the other recognises the same batch.</p></aside>
+</section>
+
+<section class="slide" id="idempotent-sink" data-lo="LO5" data-minutes="3" data-n="8" data-session="1">
+  <div class="kicker">Idempotent sink</div>
+  <h2>A sink is idempotent when writing the same thing twice leaves the same result</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Naturally idempotent</h4><p class="small mb0">An upsert of a row by its key: the second write replaces the first with the same values.</p></div>
+    <div class="card c-coral"><h4>Not idempotent</h4><p class="small mb0">An increment: "add one to Z05" twice adds two. Make it idempotent by recording which ids were added.</p></div>
+  </div>
+  <aside class="notes"><p>Counts, sums and appends are the dangerous ones, because they are the natural way to write aggregates. The parallel example: pickups per merchant. The lab counts deliveries per zone.</p></aside>
+</section>
+
+<section class="slide" id="transactional-sink" data-lo="LO5" data-minutes="3" data-n="9" data-session="1">
+  <div class="kicker">Transactional sink</div>
+  <h2>Write the results and the position in one transaction</h2>
+  <pre class="code" data-file="pickups.sql"><code class="language-sql"><span class="hljs-keyword">BEGIN</span>;
+<span class="hljs-keyword">INSERT</span> <span class="hljs-keyword">OR</span> IGNORE <span class="hljs-keyword">INTO</span> applied (event_id) <span class="hljs-keyword">VALUES</span> (:id);
+<span class="hljs-comment">-- add to the merchant&#x27;s count only if a row was inserted</span>
+<span class="hljs-keyword">INSERT</span> <span class="hljs-keyword">OR</span> REPLACE <span class="hljs-keyword">INTO</span> positions (<span class="hljs-keyword">partition</span>, next)
+  <span class="hljs-keyword">VALUES</span> (:p, :next);
+<span class="hljs-keyword">COMMIT</span>;</code></pre>
+  <p class="lead mt">On restart, read the position from the results database: it is exactly where the results stop.</p>
+  <aside class="notes"><p>A crash before COMMIT loses both the half batch and its position; the restart reads the batch again. A crash after COMMIT keeps both. Nothing can be half applied. The lab writes this for deliveries per zone.</p></aside>
+</section>
+
+<section class="slide" id="in-the-tools" data-lo="LO5" data-minutes="3" data-n="10" data-session="1">
+  <div class="kicker">In the tools</div>
+  <h2>The real tools offer the same two moves under other names</h2>
+  <ul class="bullets">
+    <li><b>Kafka transactions</b>: output records and consumer offsets committed together; readers set to read committed see only committed output</li>
+    <li><b>Spark foreachBatch</b>: each micro-batch has an id; a sink that remembers ids skips a batch written before</li>
+    <li><b>Delta Lake</b>: an application id and version on each write; a repeated version is skipped</li>
+  </ul>
+  <aside class="notes"><p>Sources: Kafka's design document on transactions and isolation, Spark's Structured Streaming guide on foreachBatch, Delta Lake's streaming page on txnAppId and txnVersion. The kit's table format has the Delta-style marker; Lab 4.2 uses it.</p></aside>
+</section>
+
+<section class="slide" id="batch-id" data-lo="LO5" data-minutes="2" data-n="11" data-session="1">
+  <div class="kicker">The batch's identity</div>
+  <h2>A batch read again after a crash must get the same identity as before</h2>
+  <p class="lead">Derive it from where the batch ends in its partition, not from a counter in memory, which a crash resets.</p>
+  <aside class="notes"><p>The next offset after a batch, per partition, is the same however many times the batch is read. A counter of batches written since start is not.</p></aside>
+</section>
+
+<section class="slide" id="prove-it" data-lo="LO5" data-minutes="2" data-n="12" data-session="1">
+  <div class="kicker">Evidence</div>
+  <h2>Prove it with counts and checksums against the source, after a real crash</h2>
+  <ul class="bullets">
+    <li>Distinct ids in the source equal rows in the result</li>
+    <li>A checksum of the result equals one of the source's valid records</li>
+    <li>The run log shows the crash and the restart</li>
+  </ul>
+  <aside class="notes"><p>LO5's evidence word for word: matching counts and checksums after recovery, with run logs. Lab 4.2 produces exactly these three.</p></aside>
+</section>
+
+<section class="slide" id="check-sink" data-lo="LO5" data-minutes="4" data-n="13" data-session="1">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which design never double counts a pickup?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5" data-id="check-sink-q1">
+    <p class="lead">A processor counts pickups per merchant from a topic with producer repeats, and can crash anywhere.</p>
+    <div class="opts">
+      <div class="opt" data-why="The crash between the increment and the commit repeats the batch, which is counted again" data-k="A">Increment the counts, then commit the log offsets after each batch</div>
+      <div class="opt" data-why="Repeats from the producer have offsets of their own, so they are counted again" data-k="B">Counts and offsets in one transaction, without recording event ids</div>
+      <div class="opt" data-why="A crash after the counts and before the id file leaves counted events unrecorded, so the restart counts them again" data-k="C">Counts in one transaction, then the event ids appended to a file of seen ids</div>
+      <div class="opt" data-ok data-k="D">Event ids, counts and offsets all in one transaction</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Event ids stop the producer's repeats; one transaction with the offsets stops a crash from applying half a batch or a batch twice.</div>
+  </div>
+  <aside class="notes"><p>The third option looks safe because it records ids, but the ids are written outside the counts' transaction: a crash between the two leaves events counted and not recorded, and the restart counts them again. Ask the room where exactly a kill would have to land for each of the three wrong designs to double count.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-4-1" data-auto="lab" data-lab="4.1" data-label="Lab 4.1" data-n="14" data-session="1">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 4.1 · 30 min</div><h2>Crash, restart and prove there is no double counting (part 1 of 2)</h2><p class="lead small">A processor that dies mid-batch counts deliveries per zone; make it write counts, counted ids and offsets in one transaction and show it never counts twice</p><a class="nb" href="../labs/D4_1_idempotent_sink.html">D4_1_idempotent_sink.html</a></div><ul class="checklist"><li>Start the lab; run the given processor; read its totals <span class="min">4 min</span></li><li>Write transactional_batch() <span class="min">12 min</span></li><li>Write transactional_position() <span class="min">4 min</span></li><li>Compare totals per zone with the distinct events <span class="min">5 min</span></li><li>Run the check <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Drop the counted table and keep only the offsets in the transaction: still exact?</li></ul></div>
+  <aside class="notes"><p>Graded line, seeds issued. The crash is simulated inside the process so that it lands in the middle of a transaction every time; Lab 4.2 uses a real kill.</p></aside>
+</section>
+
+<!-- Session 2 -->
+
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1" data-n="15">
+  <div class="kicker">Session 2</div>
+  <h1>Lag, back-pressure, dead letters and replays</h1>
+  <ul class="bullets outcomes"><li>Read lag and say when back-pressure is needed</li><li>Send a record that cannot be parsed to a dead-letter topic</li><li>Recover a loader killed at any moment with nothing lost or repeated</li></ul>
+  <div class="sess-no">02</div>
+</section>
+
+<section class="slide" id="lag-day4" data-lo="LO5" data-minutes="3" data-n="16" data-session="2">
+  <div class="kicker">Lag</div>
+  <h2>Lag tells you whether the pipeline keeps up, and how stale its results are</h2>
+  <ul class="bullets">
+    <li>Records behind, per partition, from the group's offsets</li>
+    <li>Seconds behind: now minus the event time of the oldest unread record</li>
+    <li>Alert on growth, not on a fixed number: a busy hour has a lag that clears</li>
+  </ul>
+  <aside class="notes"><p>Day 1 introduced lag; today it is the main health signal of the loader. Lag in seconds is what a latency budget is checked against.</p></aside>
+</section>
+
+<section class="slide" id="back-pressure" data-lo="LO5" data-minutes="3" data-n="17" data-session="2">
+  <div class="kicker">Back-pressure</div>
+  <h2>When the sink is slower than the source, something must slow down or queue up</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Bounded buffers</h4><p class="small mb0">The processor reads only as fast as it can write; the log keeps the rest. Lag grows; nothing is lost.</p></div>
+    <div class="card c-coral"><h4>Unbounded buffers</h4><p class="small mb0">The processor reads ahead into memory until it falls over, and loses what it held.</p></div>
+  </div>
+  <aside class="notes"><p>The log is the buffer. Flink propagates back-pressure through its operators; a consumer that polls only when it has written its last batch has back-pressure built in.</p></aside>
+</section>
+
+<section class="slide" id="dead-letters" data-lo="LO5" data-minutes="3" data-n="18" data-session="2">
+  <div class="kicker">Dead letters</div>
+  <h2>A record that can never be processed goes to a dead-letter topic, with the reason</h2>
+  <ul class="bullets">
+    <li>A malformed field, an unknown type, a schema the reader cannot resolve</li>
+    <li>Retrying it for ever blocks its partition: every later record waits</li>
+    <li>Record the partition, the offset and the error with it, then move on</li>
+  </ul>
+  <aside class="notes"><p>Retry is right for errors that pass (a database that is restarting); dead letters are for errors that never pass. Telling them apart is a design decision; write it down.</p></aside>
+</section>
+
+<section class="slide" id="dlq-data" data-lo="LO5" data-minutes="2" data-n="19" data-session="2">
+  <div class="kicker">Responsible use</div>
+  <h2>The dead-letter topic is a copy of data too</h2>
+  <p class="lead">Mask or drop personal fields there as at capture, give it a retention, and name who reads it.</p>
+  <aside class="notes"><p>Dead-letter topics are often forgotten, kept for ever and readable by everyone on the team: the same rules apply as on Day 2.</p></aside>
+</section>
+
+<section class="slide" id="replays" data-lo="LO5" data-minutes="3" data-n="20" data-session="2">
+  <div class="kicker">Replays</div>
+  <h2>Reprocess by resetting a group's offsets, after making the sink safe to repeat</h2>
+  <ul class="bullets">
+    <li>A bug fixed in the processor: replay the affected period into a new table or view</li>
+    <li>A new consumer: start from the oldest retained offset</li>
+    <li>Replay is only safe if every effect is idempotent</li>
+  </ul>
+  <aside class="notes"><p>Replay into a new output and switch readers over, rather than replaying into the live one, when the logic changed: the old and new results can then be compared.</p></aside>
+</section>
+
+<section class="slide" id="crash-points" data-lo="LO5" data-minutes="4" data-n="21" data-session="2">
+  <div class="kicker">Where a kill can land</div>
+  <h2>Three moments in a loader's batch, and what each leaves behind</h2>
+  <table class="t small">
+    <tr><th>Killed</th><th>Left behind</th><th>Made harmless by</th></tr>
+    <tr><td>after writing a data file, before its commit</td><td>an orphan file in no version</td><td>readers see versions only; vacuum</td></tr>
+    <tr><td>after the table commit, before the offsets</td><td>a batch that will be read again</td><td>the writer id and version: the table skips it</td></tr>
+    <tr><td>in the middle of reading</td><td>nothing written</td><td>nothing needed</td></tr>
+  </table>
+  <aside class="notes"><p>Ask participants to find these three in their own load_batch() before running chaos. In the capstone defence, the assessor kills a processor at a moment of their choosing, and the participant names which of these it was from the run log.</p></aside>
+</section>
+
+<section class="slide" id="run-logs" data-lo="LO5" data-minutes="2" data-n="22" data-session="2">
+  <div class="kicker">Run logs</div>
+  <h2>Each start and end writes one line: version, rows, lag</h2>
+  <pre class="code" data-file="out/runs.log"><code class="language-text">start: table version 0, rows 0, lag 1200
+chaos: process killed after 1.5 s
+start: table version 9, rows 360, lag 840
+done: 21 batches, table version 30, rows 1180</code></pre>
+  <aside class="notes"><p>An example log with invented round numbers, not a lab result. The second start line is the recovery: where the table stood when the process came back.</p></aside>
+</section>
+
+<section class="slide" id="check-poison" data-lo="LO5" data-minutes="4" data-n="23" data-session="2">
+  <div class="kicker">Checkpoint</div>
+  <h2>A record's event time is the word "unknown". What should the loader do?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5" data-id="check-poison-q1">
+    <p class="lead">The loader appends pickup events to a table in batches per partition.</p>
+    <div class="opts">
+      <div class="opt" data-ok data-k="A">Set it aside on the dead-letter topic with the error, and go on</div>
+      <div class="opt" data-why="The record will fail the same way every time, and every later record of its partition waits" data-k="B">Retry the whole batch until the bad record can finally be written</div>
+      <div class="opt" data-why="Nobody would ever know the pickup existed or why it is missing from the figures" data-k="C">Skip it without trace, so the rest of the batch goes through</div>
+      <div class="opt" data-why="One bad record would then stop the whole pipeline until someone intervenes" data-k="D">Stop the loader and wait for the producer team to fix it</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A permanent error is set aside with what is needed to investigate it; the partition keeps moving.</div>
+  </div>
+  <aside class="notes"><p>Ask who reads the dead letters, and how often: name a role, as in the decision records.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-4-2" data-auto="lab" data-lab="4.2" data-label="Lab 4.2" data-n="24" data-session="2">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 4.2 · 35 min</div><h2>Crash, restart and prove there is no double counting (part 2 of 2)</h2><p class="lead small">Kill the table loader, restart it, let the producer send records again, and prove with counts, checksums and the run log that the table holds each event once</p><a class="nb" href="../labs/D4_2_kill_and_recover.html">D4_2_kill_and_recover.html</a></div><ul class="checklist"><li>Start the lab; read the loader and the run log <span class="min">4 min</span></li><li>Write load_batch() <span class="min">12 min</span></li><li>Kill it with chaos; restart it <span class="min">7 min</span></li><li>Redeliver, run again, read the status <span class="min">7 min</span></li><li>Run the check <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Kill it ten times at random moments: does the checksum ever differ?</li></ul></div>
+  <aside class="notes"><p>Graded line. On a slow laptop the loader may finish before 1.5 seconds: lower <code>--kill-after</code>. Have participants show you the second start line of their run log; it is the same evidence the capstone defence asks for.</p></aside>
+</section>
+
+<!-- Session 3 -->
+
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1" data-n="25">
+  <div class="kicker">Session 3</div>
+  <h1>Streams into open table formats</h1>
+  <ul class="bullets outcomes"><li>Commit a micro-batch to a table so that readers see all of it or none</li><li>Trade the commit interval against freshness and small files</li><li>Compact small files without changing what readers see</li></ul>
+  <div class="sess-no">03</div>
+</section>
+
+<section class="slide" id="commit-per-batch" data-lo="LO5" data-minutes="3" data-n="26" data-session="3">
+  <div class="kicker">Streaming into a table</div>
+  <h2>Each micro-batch becomes one table commit: readers see all of it or none</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Write</b>a data file with the batch's rows</div>
+    <div class="arrow">→</div><div class="step c-purple"><b>Commit</b>a new version that adds the file</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>Read</b>any version, whole</div>
+  </div>
+  <aside class="notes"><p>The commit is the atomic step: in the kit, a numbered file created only if its number is free, so two writers cannot both make version n. Iceberg and Delta do the same with their own metadata.</p></aside>
+</section>
+
+<section class="slide" id="versions" data-lo="LO5" data-minutes="2" data-n="27" data-session="3">
+  <div class="kicker">Versions</div>
+  <h2>A reader can ask for the latest version, or for an earlier one</h2>
+  <p class="lead">Earlier versions make reports reproducible and let you compare before and after a change.</p>
+  <aside class="notes"><p>Time travel in the real formats. A monthly statement can name the version it read, so the same figures can be produced again.</p></aside>
+</section>
+
+<section class="slide" id="idempotent-append" data-lo="LO5" data-minutes="3" data-n="28" data-session="3">
+  <div class="kicker">Idempotent commits</div>
+  <h2>A commit can carry a writer id and a version, so a repeated write is skipped</h2>
+  <ul class="bullets">
+    <li>The writer commits its batch with (writer id, version)</li>
+    <li>The table skips a write whose version is not newer than the writer's last</li>
+    <li>A batch read again after a crash has the same id and version: skipped</li>
+  </ul>
+  <aside class="notes"><p>Delta Lake's txnAppId and txnVersion are exactly this, documented for foreachBatch. Choose the version so that it is the same for the same batch and grows for new ones; the next offset per partition, with one writer id per partition, is one way.</p></aside>
+</section>
+
+<section class="slide" id="small-files" data-lo="LO5" data-minutes="3" data-n="29" data-session="3">
+  <div class="kicker">Small files</div>
+  <h2>Frequent commits make many small files, and every reader pays for them</h2>
+  <ul class="bullets">
+    <li>One file or more per commit: a commit every few seconds is thousands of files a day</li>
+    <li>Each file is opened, listed and planned for every query</li>
+    <li>Metadata grows with every commit too</li>
+  </ul>
+  <aside class="notes"><p>Iceberg's maintenance page says streaming writes produce small files and recommends compacting them. The lab counts the files each interval makes.</p></aside>
+</section>
+
+<section class="slide" id="compaction" data-lo="LO5" data-minutes="3" data-n="30" data-session="3">
+  <div class="kicker">Compaction</div>
+  <h2>Compaction rewrites small files into large ones without changing a single row</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>What changes</h4><p class="small mb0">The files of the latest version: many small ones removed, a few large ones added, in one commit.</p></div>
+    <div class="card c-cyan"><h4>What does not</h4><p class="small mb0">The rows readers see, and the earlier versions, which still list the old files.</p></div>
+  </div>
+  <aside class="notes"><p>Iceberg's action is rewriteDataFiles; Delta's is OPTIMIZE. Prove it the way the lab does: a checksum of the rows before and after, and of the old version.</p></aside>
+</section>
+
+<section class="slide" id="expire" data-lo="LO5" data-minutes="2" data-n="31" data-session="3">
+  <div class="kicker">Clean-up</div>
+  <h2>Old versions keep old files until you expire them</h2>
+  <p class="lead">Expiring snapshots, then deleting unreferenced files, frees the space and ends time travel to those versions.</p>
+  <aside class="notes"><p>Iceberg: expire snapshots, then remove orphan files. Delta: vacuum with a retention period. Retention is a promise to readers again, as on Day 1, and erasure depends on it, as on Day 2.</p></aside>
+</section>
+
+<section class="slide" id="interval-tradeoff" data-lo="LO5 LO6" data-minutes="4" data-n="32" data-session="3">
+  <div class="kicker">The trade-off</div>
+  <h2>The commit interval trades freshness against commits and files</h2>
+  <table class="t small">
+    <tr><th>Commit every</th><th>Commits per hour</th><th>Freshness, median</th><th>Freshness, p95</th></tr>
+    <tr><td>10 s</td><td>360</td><td>4 s</td><td>8 s</td></tr>
+    <tr><td>60 s</td><td>60</td><td>30 s</td><td>56 s</td></tr>
+    <tr><td>300 s</td><td>12</td><td>150 s</td><td>284 s</td></tr>
+  </table>
+  <p class="lead mt">An even stream of one event every 2 seconds: freshness grows with the interval, files shrink with it.</p>
+  <aside class="notes"><p>Computed by <code>labs/_tools/slide_numbers.py</code> on an even stream; the lab measures the replay's real, bursty arrivals at other intervals. Freshness here is the commit time minus the arrival, before any reader looks.</p></aside>
+</section>
+
+<section class="slide" id="check-compaction" data-lo="LO5" data-minutes="4" data-n="33" data-session="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What must hold after compacting the pickups table?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5" data-id="check-compaction-q1">
+    <p class="lead">The pickups table has 3,000 small files. A compaction commit rewrites them into 6.</p>
+    <div class="opts">
+      <div class="opt" data-why="Earlier versions still list the old files until they are expired, so those files stay" data-k="A">The old files are deleted by the compaction commit itself</div>
+      <div class="opt" data-ok data-k="B">The same rows in the latest version; the version before still reads as it was</div>
+      <div class="opt" data-why="Compaction rewrites files; it must not drop or merge rows, repeats included" data-k="C">Fewer rows than before, because compaction also removes the repeated events it finds</div>
+      <div class="opt" data-why="Compaction makes its own commit; nothing about it requires the writers to stop for good" data-k="D">No streaming writer may ever commit to the table again</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Compaction changes files, not rows; the old version's files stay until snapshots are expired.</div>
+  </div>
+  <aside class="notes"><p>Follow up: what if a streaming writer commits while the compaction runs? The kit refuses a second commit with the same number; real formats retry on conflict. Concurrent maintenance is beyond this course.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-4-3" data-auto="lab" data-lab="4.3" data-label="Lab 4.3" data-n="34" data-session="3">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 4.3 · 35 min</div><h2>Stream into a table and serve a low-latency view (part 1 of 2)</h2><p class="lead small">Stream deliveries into the table at three commit intervals, measure freshness and files, compact, and prove the rows and the older version are unchanged</p><a class="nb" href="../labs/D4_3_table_commits.html">D4_3_table_commits.html</a></div><ul class="checklist"><li>Start the lab; read the table format <span class="min">4 min</span></li><li>Write micro_batches() <span class="min">12 min</span></li><li>Compare the three intervals <span class="min">7 min</span></li><li>Write compact_and_verify() <span class="min">7 min</span></li><li>Run the check <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Vacuum the orphan file of a writer killed before its commit</li></ul></div>
+  <aside class="notes"><p>Graded line. The three intervals run in a few seconds; the 5-second table makes hundreds of commits, which is the point.</p></aside>
+</section>
+
+<!-- Session 4 -->
+
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1" data-n="35">
+  <div class="kicker">Session 4</div>
+  <h1>Views, latency budgets and running cost</h1>
+  <ul class="bullets outcomes"><li>Maintain a view incrementally and check it against a full recomputation</li><li>Measure freshness, work per commit and running cost</li><li>Choose streaming, micro-batch or batch for a request and defend it with numbers</li></ul>
+  <div class="sess-no">04</div>
+</section>
+
+<section class="slide" id="incremental-view" data-lo="LO6" data-minutes="3" data-n="36" data-session="4">
+  <div class="kicker">Views</div>
+  <h2>An incrementally maintained view applies each commit's new rows instead of recomputing everything</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Incremental</h4><p class="small mb0">Work per commit grows with the commit's rows. The view must be checked against a full recomputation.</p></div>
+    <div class="card c-amber"><h4>Full recomputation</h4><p class="small mb0">Work per run grows with the whole table. Simple, and correct by construction.</p></div>
+  </div>
+  <aside class="notes"><p>The parallel example: pickups per merchant for a merchant portal. Incremental maintenance works for counts and sums; distinct counts, medians and joins with changing tables need more state.</p></aside>
+</section>
+
+<section class="slide" id="streaming-sql-view" data-lo="LO6" data-minutes="2" data-n="37" data-session="4">
+  <div class="kicker">In the tools</div>
+  <h2>Streaming SQL keeps such a view for you, and its state is the view</h2>
+  <pre class="code" data-file="pickups_per_merchant.sql"><code class="language-sql"><span class="hljs-keyword">SELECT</span> merchant_id, <span class="hljs-built_in">COUNT</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">AS</span> pickups
+<span class="hljs-keyword">FROM</span> pickups
+<span class="hljs-keyword">GROUP</span> <span class="hljs-keyword">BY</span> merchant_id;</code></pre>
+  <p class="lead mt">Run continuously, the query emits an updated row for a merchant each time its count changes.</p>
+  <aside class="notes"><p>Spark calls this the update output mode; Flink SQL emits an updating result. Either needs a sink that accepts updates by key, which is Session 1's upsert. The lab does it by hand in SQLite.</p></aside>
+</section>
+
+<section class="slide" id="latency-budget" data-lo="LO6" data-minutes="3" data-n="38" data-session="4">
+  <div class="kicker">Latency budget</div>
+  <h2>A freshness requirement is a budget, spent along the whole path</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Arrival</b>late events, a few seconds</div>
+    <div class="arrow">+</div><div class="step c-cyan"><b>Commit interval</b>up to one interval</div>
+    <div class="arrow">+</div><div class="step c-purple"><b>View refresh</b>work per commit</div>
+    <div class="arrow">+</div><div class="step c-amber"><b>Read</b>the query</div>
+  </div>
+  <p class="lead mt">"No older than a minute" must hold at the 95th percentile, after every step has taken its share.</p>
+  <aside class="notes"><p>Most of the budget goes to the commit interval; the view and the read are milliseconds when the view is maintained, seconds when it is recomputed on a large table.</p></aside>
+</section>
+
+<section class="slide" id="cost-per-day" data-lo="LO6" data-minutes="3" data-n="39" data-session="4">
+  <div class="kicker">Running cost</div>
+  <h2>Cost per day in core-hours: a stream holds a core; a schedule pays start-up per run</h2>
+  <table class="t small">
+    <tr><th>Mode</th><th>Core-hours per day</th></tr>
+    <tr><td>Streaming, always on</td><td>24.0</td></tr>
+    <tr><td>Micro-batch every 15 minutes</td><td>0.557</td></tr>
+    <tr><td>Batch once a night</td><td>0.0136</td></tr>
+  </table>
+  <p class="lead mt">With 3.6 s of work per hour of data, 1.2 s per hour of data for a full run, and 20 s of start-up per run.</p>
+  <aside class="notes"><p>From <code>labs/_tools/slide_numbers.py</code> with example figures; the lab measures its own. The streaming row is a whole core held all day whatever the traffic: on a shared cluster it is less, and the comparison is still the point. Real bills add memory, storage and the people on call.</p></aside>
+</section>
+
+<section class="slide" id="choosing-mode" data-lo="LO6" data-minutes="3" data-n="40" data-session="4">
+  <div class="kicker">Choosing</div>
+  <h2>Choose the cheapest mode that meets the request's freshness and correctness</h2>
+  <table class="t small">
+    <tr><th>If the reader needs</th><th>Then</th></tr>
+    <tr><td>seconds to a minute, continuously</td><td>streaming</td></tr>
+    <tr><td>minutes to an hour, on a rhythm</td><td>micro-batch on a schedule</td></tr>
+    <tr><td>a final figure after a period closes</td><td>batch, from a named table version</td></tr>
+  </table>
+  <aside class="notes"><p>LO6: decide from latency, cost and correctness evidence. Correctness matters as much as speed: a figure that will be corrected later (allowed lateness) may be fine on a screen and wrong on a statement.</p></aside>
+</section>
+
+<section class="slide" id="capstone-brief" data-lo="LO5 LO6" data-minutes="4" data-n="41" data-session="4">
+  <div class="kicker">The capstone</div>
+  <h2>The parcel lockers: a new source, your pipeline, a live kill in the defence</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li>Lockers send deposited, collected, expired and door-reopened events, late and repeated</li>
+      <li>Three requests: free compartments live, parcels waiting over an hour per zone, each locker's month</li>
+      <li>A replay-based correctness suite, measurements, a decision record</li>
+    </ul>
+    <div class="card c-coral"><h4>The defence</h4><p class="small mb0">Six minutes of talk; during it the assessor kills a processor and you show and explain the recovery. Then four minutes of questions.</p></div>
+  </div>
+  <aside class="notes"><p>The brief is <code>labs/capstone/README.md</code>; the starter is <code>lab.py start capstone --seed N</code> with the seed you issue. The capstone repository is 120 minutes of guided self-study before the capstone day. AI-full in the capstone: every line generated or not must be explained in the defence.</p></aside>
+</section>
+
+<section class="slide" id="check-mode" data-lo="LO6" data-minutes="4" data-n="42" data-session="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which mode for the merchant portal's pickup counts?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6" data-id="check-mode-q1">
+    <p class="lead">Merchants check their pickups for today a few times a day; a figure up to 20 minutes old is fine.</p>
+    <div class="opts">
+      <div class="opt" data-why="A core held all day buys seconds of freshness nobody asked for" data-k="A">Streaming, so that the count is never more than seconds old</div>
+      <div class="opt" data-why="A nightly figure is a day old when merchants look, far beyond 20 minutes" data-k="B">Batch once a night, the cheapest mode of all</div>
+      <div class="opt" data-ok data-k="C">Micro-batch every 15 minutes, with the view refreshed after each run</div>
+      <div class="opt" data-why="Recomputing at every page view makes the cost depend on traffic and the latency on table size" data-k="D">Recompute the count from the table whenever a merchant opens the page</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Fifteen minutes plus a run's duration stays inside the 20-minute budget, at a small fraction of a streaming core.</div>
+  </div>
+  <aside class="notes"><p>Then ask who approves the choice: the owner of the merchant portal; the engineer proposes it with the numbers.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-4-4" data-auto="lab" data-lab="4.4" data-label="Lab 4.4" data-n="43" data-session="4">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 4.4 · 35 min</div><h2>Stream into a table and serve a low-latency view (part 2 of 2)</h2><p class="lead small">Keep the dispatch screen's view up to date from each commit, check it against the full SQL, measure the cost of each mode, and write a decision record for three requests</p><a class="nb" href="../labs/D4_4_views_and_cost.html">D4_4_views_and_cost.html</a></div><ul class="checklist"><li>Start the lab; read the three requests <span class="min">3 min</span></li><li>Write apply_increment() <span class="min">8 min</span></li><li>Run; read the timings and the cost <span class="min">6 min</span></li><li>Write decision.md <span class="min">13 min</span></li><li>Run the check <span class="min">5 min</span></li><li class="stretch">✱ Stretch: Price R1 again with a 60-second budget: what would you change?</li></ul></div>
+  <aside class="notes"><p>Graded line. The decision record is marked on its evidence, not on the choice; see the lab page's trainer section.</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-minutes="2" data-n="44" data-session="4">
+  <div class="kicker">Day 4</div>
+  <h2>What the four days built</h2>
+  <ul class="bullets">
+    <li>A log with keys, groups and schemas; changes captured from a database without touching it</li>
+    <li>Counts by event time within a stated tolerance; state that survives crashes</li>
+    <li>A table that holds each event once through any kill; a view, its freshness and its cost</li>
+  </ul>
+  <div class="callout note mt"><b>Next.</b> The capstone repository, then the capstone day: the supervised check, final preparation, and the defences.</div>
+  <aside class="notes"><p>Check the graded 4.1 to 4.4 PASSes and confirm each participant's capstone seed.</p></aside>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"deck":{"id":"day4","kind":"day","day":4,"label":"Day 4","title":"Correctness, tables and views","prev":"day3.html","next":"capstone.html","md":"day4.md","alt":{}},"sessions":[{"n":1,"label":"Session 1","title":"Delivery guarantees and idempotent sinks","slide":"s1","outcomes":["Say why the guarantee that matters is about effects, not deliveries","Make a sink idempotent with a record of what it has counted","Store offsets with the results in one transaction"],"minutes":60,"lab":{"id":"4.1","title":"Crash, restart and prove there is no double counting (part 1 of 2)","minutes":30,"href":"../labs/D4_1_idempotent_sink.html"}},{"n":2,"label":"Session 2","title":"Lag, back-pressure, dead letters and replays","slide":"s2","outcomes":["Read lag and say when back-pressure is needed","Send a record that cannot be parsed to a dead-letter topic","Recover a loader killed at any moment with nothing lost or repeated"],"minutes":60,"lab":{"id":"4.2","title":"Crash, restart and prove there is no double counting (part 2 of 2)","minutes":35,"href":"../labs/D4_2_kill_and_recover.html"}},{"n":3,"label":"Session 3","title":"Streams into open table formats","slide":"s3","outcomes":["Commit a micro-batch to a table so that readers see all of it or none","Trade the commit interval against freshness and small files","Compact small files without changing what readers see"],"minutes":60,"lab":{"id":"4.3","title":"Stream into a table and serve a low-latency view (part 1 of 2)","minutes":35,"href":"../labs/D4_3_table_commits.html"}},{"n":4,"label":"Session 4","title":"Views, latency budgets and running cost","slide":"s4","outcomes":["Maintain a view incrementally and check it against a full recomputation","Measure freshness, work per commit and running cost","Choose streaming, micro-batch or batch for a request and defend it with numbers"],"minutes":60,"lab":{"id":"4.4","title":"Stream into a table and serve a low-latency view (part 2 of 2)","minutes":35,"href":"../labs/D4_4_views_and_cost.html"}}],"slides":[{"id":"title","n":1,"title":"Correctness, tables and views","kind":"title","session":0,"hash":"b880448d","md":"#### [day4#title] Correctness, tables and views\n\n*SDAIA Academy · Streaming and Change Data Capture*\n\nDay 4: Effects exactly once through crashes, dead letters and replays; streaming into a table; views, latency and cost\n\nAI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-DAT-203","notes":"The last teaching day: from a processor that is right inside to a pipeline that is right at its ends. Crashes, repeats and bad records all come back today, this time against a table and a view that people read.","minutes":1,"lo":[]},{"id":"agenda","n":2,"title":"Correctness, tables and views","kind":"content","session":0,"hash":"0b33064f","md":"#### [day4#agenda] Correctness, tables and views\n\n*Today*\n\n- **Session 1 · Delivery guarantees and idempotent sinks**: What must happen once is the effect, not the delivery: an idempotent sink, or results and offsets in one transaction\n- **Session 2 · Lag, back-pressure, dead letters and replays**: Keep the pipeline moving: watch lag, slow the source down, set aside what cannot be read, and replay from offsets\n- **Session 3 · Streams into open table formats**: A micro-batch becomes a table commit: readers see all of it or none; small files are the price of freshness\n- **Session 4 · Views, latency budgets and running cost**: Keep a view up to date from each commit, measure what freshness costs, and choose streaming, micro-batch or batch per request","notes":"Delivery guarantees end to end and idempotent sinks; lag, back-pressure, dead letters and replays; streams into a table format; views, latency budgets and running cost, and the capstone brief.","minutes":1,"lo":[]},{"id":"review-day3","n":3,"title":"What does the side output plus the stream account for?","kind":"quiz","session":0,"hash":"a331fb18","md":"#### [day4#review-day3] What does the side output plus the stream account for?\n\n*Review of Day 3*\n\n**Question:** A windowed count of pickups per merchant runs with a watermark, allowed lateness and a side output. The batch recomputation runs the next morning.\n\n- A. Every pickup event received, repeats included\n- B. Only the events that arrived before the watermark passed their window's end\n- C. Every distinct pickup: window figures plus side output equal the batch\n- D. Most pickups; the side output holds errors to be thrown away","notes":"This is the reconciliation half of the tolerance in Lab 3.2. Ask who would read the side output in the delivery company: whoever owns the figure, the next morning.","minutes":3,"lo":["LO4"]},{"id":"recap-table-formats","n":4,"title":"You have used table snapshots and compaction in batch; today a stream writes the table","kind":"content","session":0,"hash":"e031192f","md":"#### [day4#recap-table-formats] You have used table snapshots and compaction in batch; today a stream writes the table\n\n*From DEV-DAT-201*\n\n- **Already known.** Open table formats keep data files and a log of snapshots; readers see a snapshot; compaction rewrites small files.\n- **New today.** A commit every few seconds, made idempotent so a crashed writer can repeat it; small files as the price of freshness.","notes":"Recap only; the table-format basics are DEV-DAT-201's. The kit's table keeps the same ideas in a folder you can open: data files and a numbered commit log.","minutes":2,"lo":["LO5"]},{"id":"s1","n":5,"title":"Delivery guarantees and idempotent sinks","kind":"section","session":1,"hash":"2a363e33","md":"#### [day4#s1] Delivery guarantees and idempotent sinks\n\n*Session 1*\n\n- Say why the guarantee that matters is about effects, not deliveries\n- Make a sink idempotent with a record of what it has counted\n- Store offsets with the results in one transaction","notes":"","minutes":1,"lo":["LO5"]},{"id":"effects","n":6,"title":"What must happen once is the effect: the count, the row, the charge","kind":"content","session":1,"hash":"bc576171","md":"#### [day4#effects] What must happen once is the effect: the count, the row, the charge\n\n*End to end*\n\nMessages will be delivered more than once somewhere between the source and the result; the result must still count each one once.\n\n- From source to log: the producer's retries\n- Inside the processor: restored state, Day 3\n- From processor to result: this session","notes":"Kafka's design document separates the producer's guarantee from the consumer's, and says the consumer's exactly-once depends on storing its position together with its output. That last part is the session.","minutes":3,"lo":["LO5"]},{"id":"where-repeats","n":7,"title":"Three sources of repeats, each needing its own protection","kind":"content","session":1,"hash":"1c9841d3","md":"#### [day4#where-repeats] Three sources of repeats, each needing its own protection\n\n*Where repeats come from*\n\n| Source | Protection |\n| --- | --- |\n| The producer sends again after a timeout | the event id, recognised by the sink |\n| A consumer crashes after writing, before committing | results and position in one transaction |\n| Someone replays a topic on purpose | both of the above |","notes":"Keep the two protections apart in the room's mind: one recognises the same event, the other recognises the same batch.","minutes":2,"lo":["LO5"]},{"id":"idempotent-sink","n":8,"title":"A sink is idempotent when writing the same thing twice leaves the same result","kind":"content","session":1,"hash":"79f9d954","md":"#### [day4#idempotent-sink] A sink is idempotent when writing the same thing twice leaves the same result\n\n*Idempotent sink*\n\n- **Naturally idempotent.** An upsert of a row by its key: the second write replaces the first with the same values.\n- **Not idempotent.** An increment: \"add one to Z05\" twice adds two. Make it idempotent by recording which ids were added.","notes":"Counts, sums and appends are the dangerous ones, because they are the natural way to write aggregates. The parallel example: pickups per merchant. The lab counts deliveries per zone.","minutes":3,"lo":["LO5"]},{"id":"transactional-sink","n":9,"title":"Write the results and the position in one transaction","kind":"content","session":1,"hash":"5dab7b6b","md":"#### [day4#transactional-sink] Write the results and the position in one transaction\n\n*Transactional sink*\n\n```sql\n-- file: pickups.sql\nBEGIN;\nINSERT OR IGNORE INTO applied (event_id) VALUES (:id);\n-- add to the merchant's count only if a row was inserted\nINSERT OR REPLACE INTO positions (partition, next)\n  VALUES (:p, :next);\nCOMMIT;\n```\n\nOn restart, read the position from the results database: it is exactly where the results stop.","notes":"A crash before COMMIT loses both the half batch and its position; the restart reads the batch again. A crash after COMMIT keeps both. Nothing can be half applied. The lab writes this for deliveries per zone.","minutes":3,"lo":["LO5"]},{"id":"in-the-tools","n":10,"title":"The real tools offer the same two moves under other names","kind":"content","session":1,"hash":"0f73e92b","md":"#### [day4#in-the-tools] The real tools offer the same two moves under other names\n\n*In the tools*\n\n- **Kafka transactions**: output records and consumer offsets committed together; readers set to read committed see only committed output\n- **Spark foreachBatch**: each micro-batch has an id; a sink that remembers ids skips a batch written before\n- **Delta Lake**: an application id and version on each write; a repeated version is skipped","notes":"Sources: Kafka's design document on transactions and isolation, Spark's Structured Streaming guide on foreachBatch, Delta Lake's streaming page on txnAppId and txnVersion. The kit's table format has the Delta-style marker; Lab 4.2 uses it.","minutes":3,"lo":["LO5"]},{"id":"batch-id","n":11,"title":"A batch read again after a crash must get the same identity as before","kind":"content","session":1,"hash":"c6d3a152","md":"#### [day4#batch-id] A batch read again after a crash must get the same identity as before\n\n*The batch's identity*\n\nDerive it from where the batch ends in its partition, not from a counter in memory, which a crash resets.","notes":"The next offset after a batch, per partition, is the same however many times the batch is read. A counter of batches written since start is not.","minutes":2,"lo":["LO5"]},{"id":"prove-it","n":12,"title":"Prove it with counts and checksums against the source, after a real crash","kind":"content","session":1,"hash":"33c2223e","md":"#### [day4#prove-it] Prove it with counts and checksums against the source, after a real crash\n\n*Evidence*\n\n- Distinct ids in the source equal rows in the result\n- A checksum of the result equals one of the source's valid records\n- The run log shows the crash and the restart","notes":"LO5's evidence word for word: matching counts and checksums after recovery, with run logs. Lab 4.2 produces exactly these three.","minutes":2,"lo":["LO5"]},{"id":"check-sink","n":13,"title":"Which design never double counts a pickup?","kind":"quiz","session":1,"hash":"d5dd25ad","md":"#### [day4#check-sink] Which design never double counts a pickup?\n\n*Checkpoint*\n\n**Question:** A processor counts pickups per merchant from a topic with producer repeats, and can crash anywhere.\n\n- A. Increment the counts, then commit the log offsets after each batch\n- B. Counts and offsets in one transaction, without recording event ids\n- C. Counts in one transaction, then the event ids appended to a file of seen ids\n- D. Event ids, counts and offsets all in one transaction","notes":"The third option looks safe because it records ids, but the ids are written outside the counts' transaction: a crash between the two leaves events counted and not recorded, and the restart counts them again. Ask the room where exactly a kill would have to land for each of the three wrong designs to double count.","minutes":4,"lo":["LO5"]},{"id":"lab-4-1","n":14,"title":"Crash, restart and prove there is no double counting (part 1 of 2)","kind":"lab","session":1,"hash":"fc6845e5","md":"#### [day4#lab-4-1] Crash, restart and prove there is no double counting (part 1 of 2)\n\nLab 4.1 · 30 min\n\nA processor that dies mid-batch counts deliveries per zone; make it write counts, counted ids and offsets in one transaction and show it never counts twice\n\n[D4_1_idempotent_sink.html](https://sdaiaacademy.github.io/dev-dat-203/labs/D4_1_idempotent_sink.html)\n\n- [ ] Start the lab; run the given processor; read its totals (4 min)\n- [ ] Write transactional_batch() (12 min)\n- [ ] Write transactional_position() (4 min)\n- [ ] Compare totals per zone with the distinct events (5 min)\n- [ ] Run the check (5 min)\n- [ ] ✱ Stretch: Drop the counted table and keep only the offsets in the transaction: still exact?","notes":"Graded line, seeds issued. The crash is simulated inside the process so that it lands in the middle of a transaction every time; Lab 4.2 uses a real kill.","minutes":null,"lo":[]},{"id":"s2","n":15,"title":"Lag, back-pressure, dead letters and replays","kind":"section","session":2,"hash":"b1ea2eba","md":"#### [day4#s2] Lag, back-pressure, dead letters and replays\n\n*Session 2*\n\n- Read lag and say when back-pressure is needed\n- Send a record that cannot be parsed to a dead-letter topic\n- Recover a loader killed at any moment with nothing lost or repeated","notes":"","minutes":1,"lo":["LO5"]},{"id":"lag-day4","n":16,"title":"Lag tells you whether the pipeline keeps up, and how stale its results are","kind":"content","session":2,"hash":"8362a664","md":"#### [day4#lag-day4] Lag tells you whether the pipeline keeps up, and how stale its results are\n\n*Lag*\n\n- Records behind, per partition, from the group's offsets\n- Seconds behind: now minus the event time of the oldest unread record\n- Alert on growth, not on a fixed number: a busy hour has a lag that clears","notes":"Day 1 introduced lag; today it is the main health signal of the loader. Lag in seconds is what a latency budget is checked against.","minutes":3,"lo":["LO5"]},{"id":"back-pressure","n":17,"title":"When the sink is slower than the source, something must slow down or queue up","kind":"content","session":2,"hash":"eb29638c","md":"#### [day4#back-pressure] When the sink is slower than the source, something must slow down or queue up\n\n*Back-pressure*\n\n- **Bounded buffers.** The processor reads only as fast as it can write; the log keeps the rest. Lag grows; nothing is lost.\n- **Unbounded buffers.** The processor reads ahead into memory until it falls over, and loses what it held.","notes":"The log is the buffer. Flink propagates back-pressure through its operators; a consumer that polls only when it has written its last batch has back-pressure built in.","minutes":3,"lo":["LO5"]},{"id":"dead-letters","n":18,"title":"A record that can never be processed goes to a dead-letter topic, with the reason","kind":"content","session":2,"hash":"be75acff","md":"#### [day4#dead-letters] A record that can never be processed goes to a dead-letter topic, with the reason\n\n*Dead letters*\n\n- A malformed field, an unknown type, a schema the reader cannot resolve\n- Retrying it for ever blocks its partition: every later record waits\n- Record the partition, the offset and the error with it, then move on","notes":"Retry is right for errors that pass (a database that is restarting); dead letters are for errors that never pass. Telling them apart is a design decision; write it down.","minutes":3,"lo":["LO5"]},{"id":"dlq-data","n":19,"title":"The dead-letter topic is a copy of data too","kind":"content","session":2,"hash":"fdef78a1","md":"#### [day4#dlq-data] The dead-letter topic is a copy of data too\n\n*Responsible use*\n\nMask or drop personal fields there as at capture, give it a retention, and name who reads it.","notes":"Dead-letter topics are often forgotten, kept for ever and readable by everyone on the team: the same rules apply as on Day 2.","minutes":2,"lo":["LO5"]},{"id":"replays","n":20,"title":"Reprocess by resetting a group's offsets, after making the sink safe to repeat","kind":"content","session":2,"hash":"ae95b25a","md":"#### [day4#replays] Reprocess by resetting a group's offsets, after making the sink safe to repeat\n\n*Replays*\n\n- A bug fixed in the processor: replay the affected period into a new table or view\n- A new consumer: start from the oldest retained offset\n- Replay is only safe if every effect is idempotent","notes":"Replay into a new output and switch readers over, rather than replaying into the live one, when the logic changed: the old and new results can then be compared.","minutes":3,"lo":["LO5"]},{"id":"crash-points","n":21,"title":"Three moments in a loader's batch, and what each leaves behind","kind":"content","session":2,"hash":"942658ce","md":"#### [day4#crash-points] Three moments in a loader's batch, and what each leaves behind\n\n*Where a kill can land*\n\n| Killed | Left behind | Made harmless by |\n| --- | --- | --- |\n| after writing a data file, before its commit | an orphan file in no version | readers see versions only; vacuum |\n| after the table commit, before the offsets | a batch that will be read again | the writer id and version: the table skips it |\n| in the middle of reading | nothing written | nothing needed |","notes":"Ask participants to find these three in their own load_batch() before running chaos. In the capstone defence, the assessor kills a processor at a moment of their choosing, and the participant names which of these it was from the run log.","minutes":4,"lo":["LO5"]},{"id":"run-logs","n":22,"title":"Each start and end writes one line: version, rows, lag","kind":"content","session":2,"hash":"fabbed8a","md":"#### [day4#run-logs] Each start and end writes one line: version, rows, lag\n\n*Run logs*\n\n```text\n# file: out/runs.log\nstart: table version 0, rows 0, lag 1200\nchaos: process killed after 1.5 s\nstart: table version 9, rows 360, lag 840\ndone: 21 batches, table version 30, rows 1180\n```","notes":"An example log with invented round numbers, not a lab result. The second start line is the recovery: where the table stood when the process came back.","minutes":2,"lo":["LO5"]},{"id":"check-poison","n":23,"title":"A record's event time is the word \"unknown\". What should the loader do?","kind":"quiz","session":2,"hash":"db103076","md":"#### [day4#check-poison] A record's event time is the word \"unknown\". What should the loader do?\n\n*Checkpoint*\n\n**Question:** The loader appends pickup events to a table in batches per partition.\n\n- A. Set it aside on the dead-letter topic with the error, and go on\n- B. Retry the whole batch until the bad record can finally be written\n- C. Skip it without trace, so the rest of the batch goes through\n- D. Stop the loader and wait for the producer team to fix it","notes":"Ask who reads the dead letters, and how often: name a role, as in the decision records.","minutes":4,"lo":["LO5"]},{"id":"lab-4-2","n":24,"title":"Crash, restart and prove there is no double counting (part 2 of 2)","kind":"lab","session":2,"hash":"29855612","md":"#### [day4#lab-4-2] Crash, restart and prove there is no double counting (part 2 of 2)\n\nLab 4.2 · 35 min\n\nKill the table loader, restart it, let the producer send records again, and prove with counts, checksums and the run log that the table holds each event once\n\n[D4_2_kill_and_recover.html](https://sdaiaacademy.github.io/dev-dat-203/labs/D4_2_kill_and_recover.html)\n\n- [ ] Start the lab; read the loader and the run log (4 min)\n- [ ] Write load_batch() (12 min)\n- [ ] Kill it with chaos; restart it (7 min)\n- [ ] Redeliver, run again, read the status (7 min)\n- [ ] Run the check (5 min)\n- [ ] ✱ Stretch: Kill it ten times at random moments: does the checksum ever differ?","notes":"Graded line. On a slow laptop the loader may finish before 1.5 seconds: lower `--kill-after`. Have participants show you the second start line of their run log; it is the same evidence the capstone defence asks for.","minutes":null,"lo":[]},{"id":"s3","n":25,"title":"Streams into open table formats","kind":"section","session":3,"hash":"45360aa6","md":"#### [day4#s3] Streams into open table formats\n\n*Session 3*\n\n- Commit a micro-batch to a table so that readers see all of it or none\n- Trade the commit interval against freshness and small files\n- Compact small files without changing what readers see","notes":"","minutes":1,"lo":["LO5"]},{"id":"commit-per-batch","n":26,"title":"Each micro-batch becomes one table commit: readers see all of it or none","kind":"content","session":3,"hash":"776c8f0f","md":"#### [day4#commit-per-batch] Each micro-batch becomes one table commit: readers see all of it or none\n\n*Streaming into a table*\n\n1. **Write** a data file with the batch's rows\n2. **Commit** a new version that adds the file\n3. **Read** any version, whole","notes":"The commit is the atomic step: in the kit, a numbered file created only if its number is free, so two writers cannot both make version n. Iceberg and Delta do the same with their own metadata.","minutes":3,"lo":["LO5"]},{"id":"versions","n":27,"title":"A reader can ask for the latest version, or for an earlier one","kind":"content","session":3,"hash":"326d8f7a","md":"#### [day4#versions] A reader can ask for the latest version, or for an earlier one\n\n*Versions*\n\nEarlier versions make reports reproducible and let you compare before and after a change.","notes":"Time travel in the real formats. A monthly statement can name the version it read, so the same figures can be produced again.","minutes":2,"lo":["LO5"]},{"id":"idempotent-append","n":28,"title":"A commit can carry a writer id and a version, so a repeated write is skipped","kind":"content","session":3,"hash":"f62c5183","md":"#### [day4#idempotent-append] A commit can carry a writer id and a version, so a repeated write is skipped\n\n*Idempotent commits*\n\n- The writer commits its batch with (writer id, version)\n- The table skips a write whose version is not newer than the writer's last\n- A batch read again after a crash has the same id and version: skipped","notes":"Delta Lake's txnAppId and txnVersion are exactly this, documented for foreachBatch. Choose the version so that it is the same for the same batch and grows for new ones; the next offset per partition, with one writer id per partition, is one way.","minutes":3,"lo":["LO5"]},{"id":"small-files","n":29,"title":"Frequent commits make many small files, and every reader pays for them","kind":"content","session":3,"hash":"c3ee9cac","md":"#### [day4#small-files] Frequent commits make many small files, and every reader pays for them\n\n*Small files*\n\n- One file or more per commit: a commit every few seconds is thousands of files a day\n- Each file is opened, listed and planned for every query\n- Metadata grows with every commit too","notes":"Iceberg's maintenance page says streaming writes produce small files and recommends compacting them. The lab counts the files each interval makes.","minutes":3,"lo":["LO5"]},{"id":"compaction","n":30,"title":"Compaction rewrites small files into large ones without changing a single row","kind":"content","session":3,"hash":"2b5e0cf2","md":"#### [day4#compaction] Compaction rewrites small files into large ones without changing a single row\n\n*Compaction*\n\n- **What changes.** The files of the latest version: many small ones removed, a few large ones added, in one commit.\n- **What does not.** The rows readers see, and the earlier versions, which still list the old files.","notes":"Iceberg's action is rewriteDataFiles; Delta's is OPTIMIZE. Prove it the way the lab does: a checksum of the rows before and after, and of the old version.","minutes":3,"lo":["LO5"]},{"id":"expire","n":31,"title":"Old versions keep old files until you expire them","kind":"content","session":3,"hash":"d5b2748b","md":"#### [day4#expire] Old versions keep old files until you expire them\n\n*Clean-up*\n\nExpiring snapshots, then deleting unreferenced files, frees the space and ends time travel to those versions.","notes":"Iceberg: expire snapshots, then remove orphan files. Delta: vacuum with a retention period. Retention is a promise to readers again, as on Day 1, and erasure depends on it, as on Day 2.","minutes":2,"lo":["LO5"]},{"id":"interval-tradeoff","n":32,"title":"The commit interval trades freshness against commits and files","kind":"content","session":3,"hash":"73ed5d16","md":"#### [day4#interval-tradeoff] The commit interval trades freshness against commits and files\n\n*The trade-off*\n\n| Commit every | Commits per hour | Freshness, median | Freshness, p95 |\n| --- | --- | --- | --- |\n| 10 s | 360 | 4 s | 8 s |\n| 60 s | 60 | 30 s | 56 s |\n| 300 s | 12 | 150 s | 284 s |\n\nAn even stream of one event every 2 seconds: freshness grows with the interval, files shrink with it.","notes":"Computed by `labs/_tools/slide_numbers.py` on an even stream; the lab measures the replay's real, bursty arrivals at other intervals. Freshness here is the commit time minus the arrival, before any reader looks.","minutes":4,"lo":["LO5","LO6"]},{"id":"check-compaction","n":33,"title":"What must hold after compacting the pickups table?","kind":"quiz","session":3,"hash":"e4168e46","md":"#### [day4#check-compaction] What must hold after compacting the pickups table?\n\n*Checkpoint*\n\n**Question:** The pickups table has 3,000 small files. A compaction commit rewrites them into 6.\n\n- A. The old files are deleted by the compaction commit itself\n- B. The same rows in the latest version; the version before still reads as it was\n- C. Fewer rows than before, because compaction also removes the repeated events it finds\n- D. No streaming writer may ever commit to the table again","notes":"Follow up: what if a streaming writer commits while the compaction runs? The kit refuses a second commit with the same number; real formats retry on conflict. Concurrent maintenance is beyond this course.","minutes":4,"lo":["LO5"]},{"id":"lab-4-3","n":34,"title":"Stream into a table and serve a low-latency view (part 1 of 2)","kind":"lab","session":3,"hash":"fe4f1d47","md":"#### [day4#lab-4-3] Stream into a table and serve a low-latency view (part 1 of 2)\n\nLab 4.3 · 35 min\n\nStream deliveries into the table at three commit intervals, measure freshness and files, compact, and prove the rows and the older version are unchanged\n\n[D4_3_table_commits.html](https://sdaiaacademy.github.io/dev-dat-203/labs/D4_3_table_commits.html)\n\n- [ ] Start the lab; read the table format (4 min)\n- [ ] Write micro_batches() (12 min)\n- [ ] Compare the three intervals (7 min)\n- [ ] Write compact_and_verify() (7 min)\n- [ ] Run the check (5 min)\n- [ ] ✱ Stretch: Vacuum the orphan file of a writer killed before its commit","notes":"Graded line. The three intervals run in a few seconds; the 5-second table makes hundreds of commits, which is the point.","minutes":null,"lo":[]},{"id":"s4","n":35,"title":"Views, latency budgets and running cost","kind":"section","session":4,"hash":"f9626ee0","md":"#### [day4#s4] Views, latency budgets and running cost\n\n*Session 4*\n\n- Maintain a view incrementally and check it against a full recomputation\n- Measure freshness, work per commit and running cost\n- Choose streaming, micro-batch or batch for a request and defend it with numbers","notes":"","minutes":1,"lo":["LO6"]},{"id":"incremental-view","n":36,"title":"An incrementally maintained view applies each commit's new rows instead of recomputing everything","kind":"content","session":4,"hash":"aa3556b5","md":"#### [day4#incremental-view] An incrementally maintained view applies each commit's new rows instead of recomputing everything\n\n*Views*\n\n- **Incremental.** Work per commit grows with the commit's rows. The view must be checked against a full recomputation.\n- **Full recomputation.** Work per run grows with the whole table. Simple, and correct by construction.","notes":"The parallel example: pickups per merchant for a merchant portal. Incremental maintenance works for counts and sums; distinct counts, medians and joins with changing tables need more state.","minutes":3,"lo":["LO6"]},{"id":"streaming-sql-view","n":37,"title":"Streaming SQL keeps such a view for you, and its state is the view","kind":"content","session":4,"hash":"21feebba","md":"#### [day4#streaming-sql-view] Streaming SQL keeps such a view for you, and its state is the view\n\n*In the tools*\n\n```sql\n-- file: pickups_per_merchant.sql\nSELECT merchant_id, COUNT(*) AS pickups\nFROM pickups\nGROUP BY merchant_id;\n```\n\nRun continuously, the query emits an updated row for a merchant each time its count changes.","notes":"Spark calls this the update output mode; Flink SQL emits an updating result. Either needs a sink that accepts updates by key, which is Session 1's upsert. The lab does it by hand in SQLite.","minutes":2,"lo":["LO6"]},{"id":"latency-budget","n":38,"title":"A freshness requirement is a budget, spent along the whole path","kind":"content","session":4,"hash":"77209f9c","md":"#### [day4#latency-budget] A freshness requirement is a budget, spent along the whole path\n\n*Latency budget*\n\n1. **Arrival** late events, a few seconds\n2. **Commit interval** up to one interval\n3. **View refresh** work per commit\n4. **Read** the query\n\n\"No older than a minute\" must hold at the 95th percentile, after every step has taken its share.","notes":"Most of the budget goes to the commit interval; the view and the read are milliseconds when the view is maintained, seconds when it is recomputed on a large table.","minutes":3,"lo":["LO6"]},{"id":"cost-per-day","n":39,"title":"Cost per day in core-hours: a stream holds a core; a schedule pays start-up per run","kind":"content","session":4,"hash":"3da180c8","md":"#### [day4#cost-per-day] Cost per day in core-hours: a stream holds a core; a schedule pays start-up per run\n\n*Running cost*\n\n| Mode | Core-hours per day |\n| --- | --- |\n| Streaming, always on | 24.0 |\n| Micro-batch every 15 minutes | 0.557 |\n| Batch once a night | 0.0136 |\n\nWith 3.6 s of work per hour of data, 1.2 s per hour of data for a full run, and 20 s of start-up per run.","notes":"From `labs/_tools/slide_numbers.py` with example figures; the lab measures its own. The streaming row is a whole core held all day whatever the traffic: on a shared cluster it is less, and the comparison is still the point. Real bills add memory, storage and the people on call.","minutes":3,"lo":["LO6"]},{"id":"choosing-mode","n":40,"title":"Choose the cheapest mode that meets the request's freshness and correctness","kind":"content","session":4,"hash":"e7927060","md":"#### [day4#choosing-mode] Choose the cheapest mode that meets the request's freshness and correctness\n\n*Choosing*\n\n| If the reader needs | Then |\n| --- | --- |\n| seconds to a minute, continuously | streaming |\n| minutes to an hour, on a rhythm | micro-batch on a schedule |\n| a final figure after a period closes | batch, from a named table version |","notes":"LO6: decide from latency, cost and correctness evidence. Correctness matters as much as speed: a figure that will be corrected later (allowed lateness) may be fine on a screen and wrong on a statement.","minutes":3,"lo":["LO6"]},{"id":"capstone-brief","n":41,"title":"The parcel lockers: a new source, your pipeline, a live kill in the defence","kind":"content","session":4,"hash":"b2b826d0","md":"#### [day4#capstone-brief] The parcel lockers: a new source, your pipeline, a live kill in the defence\n\n*The capstone*\n\n- Lockers send deposited, collected, expired and door-reopened events, late and repeated\n- Three requests: free compartments live, parcels waiting over an hour per zone, each locker's month\n- A replay-based correctness suite, measurements, a decision record\n\n- **The defence.** Six minutes of talk; during it the assessor kills a processor and you show and explain the recovery. Then four minutes of questions.","notes":"The brief is `labs/capstone/README.md`; the starter is `lab.py start capstone --seed N` with the seed you issue. The capstone repository is 120 minutes of guided self-study before the capstone day. AI-full in the capstone: every line generated or not must be explained in the defence.","minutes":4,"lo":["LO5","LO6"]},{"id":"check-mode","n":42,"title":"Which mode for the merchant portal's pickup counts?","kind":"quiz","session":4,"hash":"28dc87d3","md":"#### [day4#check-mode] Which mode for the merchant portal's pickup counts?\n\n*Checkpoint*\n\n**Question:** Merchants check their pickups for today a few times a day; a figure up to 20 minutes old is fine.\n\n- A. Streaming, so that the count is never more than seconds old\n- B. Batch once a night, the cheapest mode of all\n- C. Micro-batch every 15 minutes, with the view refreshed after each run\n- D. Recompute the count from the table whenever a merchant opens the page","notes":"Then ask who approves the choice: the owner of the merchant portal; the engineer proposes it with the numbers.","minutes":4,"lo":["LO6"]},{"id":"lab-4-4","n":43,"title":"Stream into a table and serve a low-latency view (part 2 of 2)","kind":"lab","session":4,"hash":"b1156159","md":"#### [day4#lab-4-4] Stream into a table and serve a low-latency view (part 2 of 2)\n\nLab 4.4 · 35 min\n\nKeep the dispatch screen's view up to date from each commit, check it against the full SQL, measure the cost of each mode, and write a decision record for three requests\n\n[D4_4_views_and_cost.html](https://sdaiaacademy.github.io/dev-dat-203/labs/D4_4_views_and_cost.html)\n\n- [ ] Start the lab; read the three requests (3 min)\n- [ ] Write apply_increment() (8 min)\n- [ ] Run; read the timings and the cost (6 min)\n- [ ] Write decision.md (13 min)\n- [ ] Run the check (5 min)\n- [ ] ✱ Stretch: Price R1 again with a 60-second budget: what would you change?","notes":"Graded line. The decision record is marked on its evidence, not on the choice; see the lab page's trainer section.","minutes":null,"lo":[]},{"id":"wrap-up","n":44,"title":"What the four days built","kind":"content","session":4,"hash":"3b336856","md":"#### [day4#wrap-up] What the four days built\n\n*Day 4*\n\n- A log with keys, groups and schemas; changes captured from a database without touching it\n- Counts by event time within a stated tolerance; state that survives crashes\n- A table that holds each event once through any kill; a view, its freshness and its cost\n\n> **Next.** The capstone repository, then the capstone day: the supervised check, final preparation, and the defences.","notes":"Check the graded 4.1 to 4.4 PASSes and confirm each participant's capstone seed.","minutes":2,"lo":[]}],"activities":[{"id":"review-day3-q1","slide":"review-day3","type":"single","prompt":"A windowed count of pickups per merchant runs with a watermark, allowed lateness and a side output. The batch recomputation runs the next morning.","options":[{"key":"A","text":"Every pickup event received, repeats included"},{"key":"B","text":"Only the events that arrived before the watermark passed their window's end"},{"key":"C","text":"Every distinct pickup: window figures plus side output equal the batch"},{"key":"D","text":"Most pickups; the side output holds errors to be thrown away"}],"correct":[2],"explanation":"Each distinct event is either in its window's figure or in the side output, never both and never neither.","misconceptions":["Repeats are dropped by event id before counting, so they are in neither","Late events within the lateness update their window; only those after it go to the side output","","The side output is what makes the stream reconcile; it is not an error log to discard"],"lo":["LO4"]},{"id":"check-sink-q1","slide":"check-sink","type":"single","prompt":"A processor counts pickups per merchant from a topic with producer repeats, and can crash anywhere.","options":[{"key":"A","text":"Increment the counts, then commit the log offsets after each batch"},{"key":"B","text":"Counts and offsets in one transaction, without recording event ids"},{"key":"C","text":"Counts in one transaction, then the event ids appended to a file of seen ids"},{"key":"D","text":"Event ids, counts and offsets all in one transaction"}],"correct":[3],"explanation":"Event ids stop the producer's repeats; one transaction with the offsets stops a crash from applying half a batch or a batch twice.","misconceptions":["The crash between the increment and the commit repeats the batch, which is counted again","Repeats from the producer have offsets of their own, so they are counted again","A crash after the counts and before the id file leaves counted events unrecorded, so the restart counts them again",""],"lo":["LO5"]},{"id":"check-poison-q1","slide":"check-poison","type":"single","prompt":"The loader appends pickup events to a table in batches per partition.","options":[{"key":"A","text":"Set it aside on the dead-letter topic with the error, and go on"},{"key":"B","text":"Retry the whole batch until the bad record can finally be written"},{"key":"C","text":"Skip it without trace, so the rest of the batch goes through"},{"key":"D","text":"Stop the loader and wait for the producer team to fix it"}],"correct":[0],"explanation":"A permanent error is set aside with what is needed to investigate it; the partition keeps moving.","misconceptions":["","The record will fail the same way every time, and every later record of its partition waits","Nobody would ever know the pickup existed or why it is missing from the figures","One bad record would then stop the whole pipeline until someone intervenes"],"lo":["LO5"]},{"id":"check-compaction-q1","slide":"check-compaction","type":"single","prompt":"The pickups table has 3,000 small files. A compaction commit rewrites them into 6.","options":[{"key":"A","text":"The old files are deleted by the compaction commit itself"},{"key":"B","text":"The same rows in the latest version; the version before still reads as it was"},{"key":"C","text":"Fewer rows than before, because compaction also removes the repeated events it finds"},{"key":"D","text":"No streaming writer may ever commit to the table again"}],"correct":[1],"explanation":"Compaction changes files, not rows; the old version's files stay until snapshots are expired.","misconceptions":["Earlier versions still list the old files until they are expired, so those files stay","","Compaction rewrites files; it must not drop or merge rows, repeats included","Compaction makes its own commit; nothing about it requires the writers to stop for good"],"lo":["LO5"]},{"id":"check-mode-q1","slide":"check-mode","type":"single","prompt":"Merchants check their pickups for today a few times a day; a figure up to 20 minutes old is fine.","options":[{"key":"A","text":"Streaming, so that the count is never more than seconds old"},{"key":"B","text":"Batch once a night, the cheapest mode of all"},{"key":"C","text":"Micro-batch every 15 minutes, with the view refreshed after each run"},{"key":"D","text":"Recompute the count from the table whenever a merchant opens the page"}],"correct":[2],"explanation":"Fifteen minutes plus a run's duration stays inside the 20-minute budget, at a small fraction of a streaming core.","misconceptions":["A core held all day buys seconds of freshness nobody asked for","A nightly figure is a day old when merchants look, far beyond 20 minutes","","Recomputing at every page view makes the cost depend on traffic and the latency on table size"],"lo":["LO6"]}],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"day4.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

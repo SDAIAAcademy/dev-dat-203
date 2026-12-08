@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3.4 · Addition: enrich deliveries with the payment status · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D3_4_stream_table_join.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day3.html#lab-3-4">Back to the slides</a></nav></div>
+<span class="tag">Lab 3.4</span>
+<h1>Addition: enrich deliveries with the payment status</h1>
+<p>Enrich each delivery with the payment status as of its event time and with the latest status, and count where the two disagree</p>
+<div class="meta"><span>35 minutes</span><span>Day 3</span><span>Session 4: Joining streams with tables</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="3.4">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>Each delivery joined with its order's payment status two ways, as of the delivery's event time and as the table stands at the end of the replay, and the count of deliveries on which the two joins disagree, with those handed over while the payment was not authorised.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The payments table as a changelog: <code>data/payment_changes.jsonl</code>, each status change of each order's payment with its event time</li>
+    <li>AI policy: <b>tutor</b>. An addition: not graded</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the payment changes <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 3.4</code></pre>
+    <p><code>build_history()</code> (given) turns the changelog into a versioned table: for each order, its statuses in time order.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write status_as_of() <span class="min">12 min</span></h3>
+    <p>The status at a given event time: the last change at or before it. The list is sorted, so a binary search finds it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write status_latest() <span class="min">6 min</span></h3>
+    <p>The latest status the table holds, as a lookup at the moment the join runs would find it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare the two enrichments <span class="min">8 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 3.4</code></pre>
+    <p>Statuses at delivery time against the latest statuses, and the deliveries on which they disagree.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 3.4</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>List the deliveries made while their payment had failed, and say who should hear of them.</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Which question does each join answer, and which one did the operations team ask?</li>
+    <li>Why would running the latest-status join again tomorrow give a different answer for the same deliveries?</li>
+    <li>What must a streaming job keep to answer the as-of question for an event that arrives late?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203: as of delivery, 1,112 authorised and 33 failed; latest, 1,066 captured and 79 refunded; all 1,145 disagree, because every payment moved on after its delivery. The team's question is the as-of one; the latest join answers "what is the payment now", useful for a statement and wrong for this question.</p>
+    <p>Stretch: the 33 are the deliveries made while the payment had failed; the dispatch lead and the payments engineer should hear of them, the first to stop hand-overs, the second to fix the cause. Third question: the versioned history per key for at least as long as events can be late.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D3_3_state_and_checkpoints.html" rel="prev">← Previous lab</a><a href="D4_1_idempotent_sink.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"3.4","title":"Addition: enrich deliveries with the payment status","summary":"Enrich each delivery with the payment status as of its event time and with the latest status, and count where the two disagree","minutes":35,"day":3,"unit":"Day 3","session":4,"deck":"../slides/day3.html#lab-3-4","prev":"D3_3_state_and_checkpoints.html","next":"D4_1_idempotent_sink.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

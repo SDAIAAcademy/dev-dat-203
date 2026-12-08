@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capstone · Capstone: the parcel lockers, defended with a live kill · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="capstone.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Streaming and Change Data Capture" data-track="ai-engineering" data-day="Capstone">
+<section class="slide title" id="title" data-auto="title" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Streaming and Change Data Capture</div>
+  <h1>Capstone: the parcel lockers, defended with a live kill</h1>
+  <p class="lead mt">Capstone: For each participant: six minutes of talk, during which the assessor kills a processor and the participant shows and explains the recovery, then four minutes of questions</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>6 min talk and demo · 4 min Q&amp;A</span><span>DEV-DAT-203</span></div>
+  <aside class="notes"><p>Today is the participants'. Keep your own talking to the opening, the reviews and the close. Before anyone arrives: the supervised check printed, one per participant (the paper is not written yet; when it is, it is kept in the trainer's pack, off the public repository); a clone of each capstone repository on the trainer's laptop with its suite run once on the participant's seed; and the trainer's verification script from the pack, which compares a repository's table and views with the truth for that seed.</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-label="Agenda" data-n="2">
+  <div class="kicker">Capstone day</div>
+  <h2>How the day runs</h2>
+  <div class="agenda">
+    <div class="item now"><div><b>Opening</b><small>the rubric and the defence format</small></div></div>
+    <div class="item"><div><b>Supervised check</b><small>assistant off, on paper: window outputs and failure effects from timelines</small></div></div>
+    <div class="item"><div><b>Final preparation</b><small>finish the pipeline, run the suite, push</small></div></div>
+    <div class="item"><div><b>Defences</b><small>six minutes with a live kill, then four of questions</small></div></div>
+    <div class="item"><div><b>Reviews and next steps</b><small>peer review, the trainer's review, the follow-up task</small></div></div>
+  </div>
+  <aside class="notes"><p>Minutes for a cohort of 16. Assessment, 120: the supervised check 40 and the live kill-and-recover part of each defence, 5 × 16 = 80. Capstone, 360: opening 15, final preparation 150, the rest of each defence 5 × 16 = 80, changeovers 1 × 16 = 16, peer review 45, trainer review 34, follow-up brief 20. Take breaks between blocks, not inside them.</p></aside>
+</section>
+
+<section class="slide" id="rubric" data-label="The rubric" data-n="3">
+  <div class="kicker">How the capstone is scored · 50% of the course</div>
+  <h2>The rubric</h2>
+  <div class="bars">
+    <div class="row"><span>Correctness suite: replays, crashes at the worst moments</span><div class="bar c-teal" style="--w:100%"></div><span class="val">30%</span></div>
+    <div class="row"><span>Recovery: after the assessor's kill, shown and explained</span><div class="bar c-cyan" style="--w:83%"></div><span class="val">25%</span></div>
+    <div class="row"><span>Decision record: C1 to C3 backed by measured numbers</span><div class="bar c-purple" style="--w:67%"></div><span class="val">20%</span></div>
+    <div class="row"><span>Latency and cost: measured, with assumptions</span><div class="bar c-coral" style="--w:50%"></div><span class="val">15%</span></div>
+    <div class="row"><span>Responsible handling: no recipient contact anywhere</span><div class="bar c-amber" style="--w:33%"></div><span class="val">10%</span></div>
+  </div>
+  <aside class="notes"><p>The full wording of each criterion is in the README. Course weights: supervised check 20%, graded labs 30%, capstone 50%. Passing: 70% overall and at least 60% on both the check and the capstone.</p></aside>
+</section>
+
+<section class="slide" id="format" data-label="The defence" data-n="4">
+  <div class="kicker">The defence</div>
+  <h2>Six minutes of talk with a live kill, then four minutes of questions</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>1 · The pipeline</h4><p class="small mb0">Your design for C1 to C3, and what your suite proves, from its last run.</p></div>
+    <div class="card c-coral"><h4>2 · The kill</h4><p class="small mb0">The assessor kills your loader while it runs. You restart it and show, with counts, checksums and the run log, that nothing was lost or counted twice.</p></div>
+    <div class="card c-cyan"><h4>3 · The decision</h4><p class="small mb0">Your choice for each request and the numbers behind it.</p></div>
+  </div>
+  <div class="callout note mt"><b>Then four minutes of questions</b> on your code, including any line an assistant generated: what it does and why it is there.</div>
+  <aside class="notes"><p>The kill: start the participant's loader on a fresh copy of their topic with <code>lab.py chaos capstone --kill-after</code> and a delay you choose; the participant restarts it and runs <code>status</code>. Ask which of the three crash moments the run log shows. The marking notes are in the trainer's pack.</p></aside>
+</section>
+
+<section class="slide dark" id="supervised-check" data-label="Supervised check" data-n="5">
+  <div class="kicker">Supervised check · assistant off</div>
+  <h1>40 minutes, on paper</h1>
+  <div class="timer" data-minutes="40"></div>
+  <p class="lead">Predict window outputs and failure effects from event timelines.</p>
+  <aside class="notes"><p>Laptops closed; no assistance. Press T to start the timer and collect the papers when it ends. The paper and its key are not written yet; they belong in the trainer's pack, not in this repository. Passing the course needs at least 60% on this check.</p></aside>
+</section>
+
+<section class="slide dark" id="final-prep" data-label="Final preparation" data-n="6">
+  <div class="kicker">Before the first defence</div>
+  <h1>Final preparation · 150 minutes</h1>
+  <div class="timer" data-minutes="150"></div>
+  <p class="lead">Run your suite on your seed, run chaos and a restart yourself, and push: the repository as it stands at the end of this block is what is marked.</p>
+  <aside class="notes"><p>Press T to start. Walk the room: every repository public, its history kept, <code>out/suite.json</code> and <code>out/runs.log</code> committed, no recipient contact in any file, no secret. Pull each repository again at the end of the block.</p></aside>
+</section>
+
+<section class="slide order" id="running-order" data-label="Running order" data-read="scaled" data-n="7">
+  <div class="kicker">Running order</div>
+  <h2>Who defends when</h2>
+  <table class="t small">
+    <tr><th>#</th><th>Participant</th><th>Seed</th><th>#</th><th>Participant</th><th>Seed</th></tr>
+    <tr><td>1</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>9</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>2</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>10</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>3</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>11</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>4</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>12</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>5</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>13</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>6</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>14</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>7</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>15</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>8</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>16</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+  </table>
+  <aside class="notes">Type the participants and their seeds in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.</aside>
+</section>
+
+<section class="slide dark presenting" id="now-presenting" data-label="Now defending" data-n="8">
+  <div class="kicker center">Now defending</div>
+  <div class="center"><input placeholder="Participant · seed"></div>
+  <div class="timers mt">
+    <div><h3>Talk, with the kill</h3><div class="timer" data-minutes="6"></div></div>
+    <div><h3>Questions</h3><div class="timer" data-minutes="4"></div></div>
+  </div>
+  <aside class="notes">Type the participant, press T to start the six-minute timer, and kill the loader when the participant starts the pipeline part of the talk. Then four minutes of questions, then one minute to change over. Reuse this slide for every participant.</aside>
+</section>
+
+<section class="slide" id="peer-review" data-label="Peer review" data-n="9">
+  <div class="kicker">Peer review · 45 minutes</div>
+  <h2>Run a classmate's pipeline on a fresh clone, and try to break it</h2>
+  <ul class="bullets">
+    <li>Clone the repository of the participant after you in the running order</li>
+    <li>Follow its README unaided: start, load, kill it with chaos at a moment you choose, restart</li>
+    <li>Run its suite; read its decision record against its measurements</li>
+    <li>Write one strength, one question and one suggestion as an issue on their repository</li>
+  </ul>
+  <aside class="notes"><p>Pairs follow the running order: 1 reviews 2, and so on, 16 reviews 1. The issue stays on the repository as evidence of the review.</p></aside>
+</section>
+
+<section class="slide" id="review" data-label="Trainer review" data-n="10">
+  <div class="kicker">Trainer review</div>
+  <h2>What the pipelines showed</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several pipelines got right.</p></div>
+    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">What most pipelines would fix next.</p></div>
+    <div class="card c-purple"><h4>One surprise</h4><p class="small mb0">Something nobody expected.</p></div>
+  </div>
+  <aside class="notes">Fill these in from your scoring notes during the last break. Name repositories for strengths; keep gaps anonymous.</aside>
+</section>
+
+<section class="slide" id="follow-up" data-label="The follow-up task" data-n="11">
+  <div class="kicker">Follow-up task · within two weeks</div>
+  <h2>One new event type, and a pipeline that still holds</h2>
+  <ul class="bullets">
+    <li>The trainer opens an issue on your repository: the lockers start sending a new event type</li>
+    <li>You register the change compatibly, handle it in the loader and the views, and extend your suite</li>
+    <li>You run the suite and one chaos kill again, and update the decision record if a number moved</li>
+    <li>About an hour; the issue, the commits and <code>out/suite.json</code> are the record</li>
+  </ul>
+  <aside class="notes"><p>This is the tracked follow-up task of the course plan (60 minutes of guided self-study). Check the dates of the commits and that the suite still passes on the participant's seed.</p></aside>
+</section>
+
+<section class="slide" id="what-next" data-label="After the course" data-n="12">
+  <div class="kicker">After the course</div>
+  <h2>Keep going</h2>
+  <ul class="bullets">
+    <li><b>Your repository stays yours:</b> the suite is the proof; keep it passing</li>
+    <li><b>Next Academy course:</b> DEV-DAT-204 Data Quality, Contracts and Observability: contracts between producer and consumer teams, and monitoring for the pipelines you now build</li>
+  </ul>
+</section>
+
+<section class="slide dark" id="thanks" data-label="Thank you" data-n="13">
+  <div class="kicker">SDAIA Academy</div>
+  <h1>Thank you</h1>
+  <p class="lead">Streaming and Change Data Capture</p>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"deck":{"id":"capstone","kind":"capstone","day":5,"label":"Capstone","title":"Capstone: the parcel lockers, defended with a live kill","prev":"day4.html","next":null,"md":"capstone.md","alt":{}},"sessions":[],"slides":[{"id":"title","n":1,"title":"Capstone: the parcel lockers, defended with a live kill","kind":"title","session":0,"hash":"a7925fa5","md":"#### [capstone#title] Capstone: the parcel lockers, defended with a live kill\n\n*SDAIA Academy · Streaming and Change Data Capture*\n\nCapstone: For each participant: six minutes of talk, during which the assessor kills a processor and the participant shows and explains the recovery, then four minutes of questions\n\nAI Engineering Track · 4 teaching days + capstone day · 6 min talk and demo · 4 min Q&A · DEV-DAT-203","notes":"Today is the participants'. Keep your own talking to the opening, the reviews and the close. Before anyone arrives: the supervised check printed, one per participant (the paper is not written yet; when it is, it is kept in the trainer's pack, off the public repository); a clone of each capstone repository on the trainer's laptop with its suite run once on the participant's seed; and the trainer's verification script from the pack, which compares a repository's table and views with the truth for that seed.","minutes":null,"lo":[]},{"id":"agenda","n":2,"title":"How the day runs","kind":"content","session":0,"hash":"c34164f9","md":"#### [capstone#agenda] How the day runs\n\n*Capstone day*\n\n- **Opening**: the rubric and the defence format\n- **Supervised check**: assistant off, on paper: window outputs and failure effects from timelines\n- **Final preparation**: finish the pipeline, run the suite, push\n- **Defences**: six minutes with a live kill, then four of questions\n- **Reviews and next steps**: peer review, the trainer's review, the follow-up task","notes":"Minutes for a cohort of 16. Assessment, 120: the supervised check 40 and the live kill-and-recover part of each defence, 5 × 16 = 80. Capstone, 360: opening 15, final preparation 150, the rest of each defence 5 × 16 = 80, changeovers 1 × 16 = 16, peer review 45, trainer review 34, follow-up brief 20. Take breaks between blocks, not inside them.","minutes":null,"lo":[]},{"id":"rubric","n":3,"title":"The rubric","kind":"content","session":0,"hash":"f56fd91f","md":"#### [capstone#rubric] The rubric\n\n*How the capstone is scored · 50% of the course*\n\n| Item | Value |\n| --- | --- |\n| Correctness suite: replays, crashes at the worst moments | 30% |\n| Recovery: after the assessor's kill, shown and explained | 25% |\n| Decision record: C1 to C3 backed by measured numbers | 20% |\n| Latency and cost: measured, with assumptions | 15% |\n| Responsible handling: no recipient contact anywhere | 10% |","notes":"The full wording of each criterion is in the README. Course weights: supervised check 20%, graded labs 30%, capstone 50%. Passing: 70% overall and at least 60% on both the check and the capstone.","minutes":null,"lo":[]},{"id":"format","n":4,"title":"Six minutes of talk with a live kill, then four minutes of questions","kind":"content","session":0,"hash":"27426f29","md":"#### [capstone#format] Six minutes of talk with a live kill, then four minutes of questions\n\n*The defence*\n\n- **1 · The pipeline.** Your design for C1 to C3, and what your suite proves, from its last run.\n- **2 · The kill.** The assessor kills your loader while it runs. You restart it and show, with counts, checksums and the run log, that nothing was lost or counted twice.\n- **3 · The decision.** Your choice for each request and the numbers behind it.\n\n> **Then four minutes of questions** on your code, including any line an assistant generated: what it does and why it is there.","notes":"The kill: start the participant's loader on a fresh copy of their topic with `lab.py chaos capstone --kill-after` and a delay you choose; the participant restarts it and runs `status`. Ask which of the three crash moments the run log shows. The marking notes are in the trainer's pack.","minutes":null,"lo":[]},{"id":"supervised-check","n":5,"title":"40 minutes, on paper","kind":"content","session":0,"hash":"b2398647","md":"#### [capstone#supervised-check] 40 minutes, on paper\n\n*Supervised check · assistant off*\n\nPredict window outputs and failure effects from event timelines.","notes":"Laptops closed; no assistance. Press T to start the timer and collect the papers when it ends. The paper and its key are not written yet; they belong in the trainer's pack, not in this repository. Passing the course needs at least 60% on this check.","minutes":null,"lo":[]},{"id":"final-prep","n":6,"title":"Final preparation · 150 minutes","kind":"content","session":0,"hash":"1fb60975","md":"#### [capstone#final-prep] Final preparation · 150 minutes\n\n*Before the first defence*\n\nRun your suite on your seed, run chaos and a restart yourself, and push: the repository as it stands at the end of this block is what is marked.","notes":"Press T to start. Walk the room: every repository public, its history kept, `out/suite.json` and `out/runs.log` committed, no recipient contact in any file, no secret. Pull each repository again at the end of the block.","minutes":null,"lo":[]},{"id":"running-order","n":7,"title":"Who defends when","kind":"order","session":0,"hash":"e9e0f3cc","md":"#### [capstone#running-order] Who defends when\n\n*Running order*\n\n| # | Participant | Seed | # | Participant | Seed |\n| --- | --- | --- | --- | --- | --- |\n| 1 |  |  | 9 |  |  |\n| 2 |  |  | 10 |  |  |\n| 3 |  |  | 11 |  |  |\n| 4 |  |  | 12 |  |  |\n| 5 |  |  | 13 |  |  |\n| 6 |  |  | 14 |  |  |\n| 7 |  |  | 15 |  |  |\n| 8 |  |  | 16 |  |  |","notes":"Type the participants and their seeds in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.","minutes":null,"lo":[]},{"id":"now-presenting","n":8,"title":"Talk, with the kill","kind":"presenting","session":0,"hash":"3b88e6ad","md":"#### [capstone#now-presenting] Talk, with the kill\n\n*Now defending*\n\n##### Questions","notes":"Type the participant, press T to start the six-minute timer, and kill the loader when the participant starts the pipeline part of the talk. Then four minutes of questions, then one minute to change over. Reuse this slide for every participant.","minutes":null,"lo":[]},{"id":"peer-review","n":9,"title":"Run a classmate's pipeline on a fresh clone, and try to break it","kind":"content","session":0,"hash":"4c92d6fe","md":"#### [capstone#peer-review] Run a classmate's pipeline on a fresh clone, and try to break it\n\n*Peer review · 45 minutes*\n\n- Clone the repository of the participant after you in the running order\n- Follow its README unaided: start, load, kill it with chaos at a moment you choose, restart\n- Run its suite; read its decision record against its measurements\n- Write one strength, one question and one suggestion as an issue on their repository","notes":"Pairs follow the running order: 1 reviews 2, and so on, 16 reviews 1. The issue stays on the repository as evidence of the review.","minutes":null,"lo":[]},{"id":"review","n":10,"title":"What the pipelines showed","kind":"content","session":0,"hash":"78554c6e","md":"#### [capstone#review] What the pipelines showed\n\n*Trainer review*\n\n- **Strongest patterns.** What several pipelines got right.\n- **Common gaps.** What most pipelines would fix next.\n- **One surprise.** Something nobody expected.","notes":"Fill these in from your scoring notes during the last break. Name repositories for strengths; keep gaps anonymous.","minutes":null,"lo":[]},{"id":"follow-up","n":11,"title":"One new event type, and a pipeline that still holds","kind":"content","session":0,"hash":"30dd5a86","md":"#### [capstone#follow-up] One new event type, and a pipeline that still holds\n\n*Follow-up task · within two weeks*\n\n- The trainer opens an issue on your repository: the lockers start sending a new event type\n- You register the change compatibly, handle it in the loader and the views, and extend your suite\n- You run the suite and one chaos kill again, and update the decision record if a number moved\n- About an hour; the issue, the commits and `out/suite.json` are the record","notes":"This is the tracked follow-up task of the course plan (60 minutes of guided self-study). Check the dates of the commits and that the suite still passes on the participant's seed.","minutes":null,"lo":[]},{"id":"what-next","n":12,"title":"Keep going","kind":"content","session":0,"hash":"ea8149e0","md":"#### [capstone#what-next] Keep going\n\n*After the course*\n\n- **Your repository stays yours:** the suite is the proof; keep it passing\n- **Next Academy course:** DEV-DAT-204 Data Quality, Contracts and Observability: contracts between producer and consumer teams, and monitoring for the pipelines you now build","notes":"","minutes":null,"lo":[]},{"id":"thanks","n":13,"title":"Thank you","kind":"content","session":0,"hash":"0432ff5d","md":"#### [capstone#thanks] Thank you\n\n*SDAIA Academy*\n\nStreaming and Change Data Capture","notes":"","minutes":null,"lo":[]}],"activities":[],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"capstone.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

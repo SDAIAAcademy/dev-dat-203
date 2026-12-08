@@ -1,0 +1,1714 @@
+{
+  "v": 1,
+  "engine": "1.0.0",
+  "build": {
+    "at": "2026-12-08T16:33:48Z",
+    "version": "2027.1.0",
+    "commit": "4b461b2"
+  },
+  "lang": "en",
+  "dir": "ltr",
+  "slides": [
+    {
+      "deck": "day1",
+      "id": "title",
+      "n": 1,
+      "session": 0,
+      "title": "Logs, queues and events",
+      "text": "SDAIA Academy · Streaming and Change Data Capture Logs, queues and events Day 1: Four sessions on the log: delivery guarantees, partitions and keys, consumer groups, and event schemas AI Engineering Track4 teaching days + capstone day4 sessions · 4 labsDEV-DAT-203",
+      "href": "../slides/day1.html#title"
+    },
+    {
+      "deck": "day1",
+      "id": "agenda",
+      "n": 2,
+      "session": 0,
+      "title": "Logs, queues and events",
+      "text": "Today Logs, queues and events Session 1 · Logs, queues and delivery guarantees A queue forgets what it delivered; a log keeps it for every reader. Three guarantees, and what each costs Session 2 · Partitions, keys and offsets The partition is the unit of order and of parallel work; the key decides which partition an event joins Session 3 · Consumer groups A group shares the partitions among its members; committed offsets decide what a crash repeats Session 4 · Event schemas and compatibility A registry checks each new schema against the old ones, so producers and consumers can change at different times",
+      "href": "../slides/day1.html#agenda"
+    },
+    {
+      "deck": "day1",
+      "id": "setup-check",
+      "n": 3,
+      "session": 0,
+      "title": "Two tools, and one command that proves they work",
+      "text": "Before the first lab Two tools, and one command that proves they work uv runs Python and installs the one library the labs use git fetches the course and keeps your capstone's history An editor with a terminal beside it, open in the course folder No container stack: the kit's stand-ins run in plain Python uv --version git clone https://github.com/SDAIAAcademy/dev-dat-203 cd dev-dat-203 git config core.longpaths true uv run --project labs labs/kit/lab.py list Proof. lab.py list prints sixteen labs and the capstone starter. Every lab starts from its own supplied state, so a lab you miss never blocks the next one.",
+      "href": "../slides/day1.html#setup-check"
+    },
+    {
+      "deck": "day1",
+      "id": "s1",
+      "n": 4,
+      "session": 1,
+      "title": "Logs, queues and delivery guarantees",
+      "text": "Session 1 Logs, queues and delivery guarantees Tell a queue from a log by what happens to a message after it is read Say which delivery guarantee a consumer gets from the order of its two steps, process and commit Choose a stream type and a guarantee for an integration need, and name its cost 01",
+      "href": "../slides/day1.html#s1"
+    },
+    {
+      "deck": "day1",
+      "id": "the-case",
+      "n": 5,
+      "session": 1,
+      "title": "A same-day delivery company runs on events",
+      "text": "The case A same-day delivery company runs on events Shops and offices order a pickup; a courier delivers it the same day, in zones Z01 to Z12 Every step is an event: order created, courier assigned, picked up, delivered, cancelled A separate payments database authorises, captures and refunds Dispatch, billing and analytics need these events, fresh and exact What goes wrong today A nightly export misses refunds made and reversed in the same day; the dispatch screen counts a delivery twice after a restart; a late event lands in the wrong hour. All synthetic. Merchants, couriers, customers and lockers are codes such as M-003 or C-0042; people are roles; the city has no name.",
+      "href": "../slides/day1.html#the-case"
+    },
+    {
+      "deck": "day1",
+      "id": "events-are-facts",
+      "n": 6,
+      "session": 1,
+      "title": "An event is a fact that already happened, with the time it happened",
+      "text": "Events An event is a fact that already happened, with the time it happened {\"event_id\": \"E-000731\", \"type\": \"picked_up\", \"order_id\": \"O-000214\", \"courier_id\": \"C-0042\", \"zone\": \"Z05\", \"event_time\": 1260} Named in the past tense; never changed after it is written An id of its own, so a repeat can be recognised The time it happened, which is not the time it arrives",
+      "href": "../slides/day1.html#events-are-facts"
+    },
+    {
+      "deck": "day1",
+      "id": "queue-or-log",
+      "n": 7,
+      "session": 1,
+      "title": "A queue hands each message to one worker; a log keeps every event for every reader",
+      "text": "Two shapes A queue hands each message to one worker; a log keeps every event for every reader Queue A message is removed once a worker acknowledges it. Workers share the load; a reader that arrives later sees only what is left. Good for tasks. Log Events are appended and kept for a retention period. Each reader keeps its own position and can read again from any kept offset. Good for facts many systems need. The question to ask: will a second reader, or the same reader next month, need what was already read?",
+      "href": "../slides/day1.html#queue-or-log"
+    },
+    {
+      "deck": "day1",
+      "id": "three-guarantees",
+      "n": 8,
+      "session": 1,
+      "title": "Three guarantees, named by what a crash can do",
+      "text": "Delivery guarantees Three guarantees, named by what a crash can do At most once A crash can lose a message; nothing is handled twice. At least once A crash can repeat a message; nothing is lost. Kafka's default. Exactly once, as an effect Messages may still repeat, but the result counts each once: the sink recognises repeats or commits with its position.",
+      "href": "../slides/day1.html#three-guarantees"
+    },
+    {
+      "deck": "day1",
+      "id": "commit-order",
+      "n": 9,
+      "session": 1,
+      "title": "The order of two steps decides the guarantee: handle, and record your position",
+      "text": "Where the guarantee comes from The order of two steps decides the guarantee: handle, and record your position Commit first, then send A notification sender with ten messages dies between the steps on the fourth. It restarts after message 4: message 4 is never sent. Send first, then commit Same crash. It restarts at message 4 and sends it again: eleven sends, message 4 twice, none lost. The cost. At most once costs data; at least once costs repeats that someone downstream must absorb.",
+      "href": "../slides/day1.html#commit-order"
+    },
+    {
+      "deck": "day1",
+      "id": "what-each-costs",
+      "n": 10,
+      "session": 1,
+      "title": "Each guarantee is paid for somewhere",
+      "text": "Cost Each guarantee is paid for somewhere Guarantee Paid with At most once Lost events; cheapest, lowest latency At least once Retries and repeats; every consumer must tolerate a second copy Exactly-once effect An idempotent or transactional sink, kept state of what was applied, and slower commits",
+      "href": "../slides/day1.html#what-each-costs"
+    },
+    {
+      "deck": "day1",
+      "id": "tool-slots",
+      "n": 11,
+      "session": 1,
+      "title": "Six capability slots; the course kit stands in for each",
+      "text": "Tools Six capability slots; the course kit stands in for each Slot Examples In the labs Distributed log Apache Kafka, a Kafka-compatible broker the kit's partitioned log Change data capture Debezium, database-native logical replication a change journal in the payments database Schemas with a registry Apache Avro, Protocol Buffers Avro through fastavro Stream processor, streaming SQL Apache Flink, Spark Structured Streaming your own operators Open table format Apache Iceberg, Delta Lake a table with a commit log Local multi-service environment Docker Compose, Podman none needed",
+      "href": "../slides/day1.html#tool-slots"
+    },
+    {
+      "deck": "day1",
+      "id": "ai-policy",
+      "n": 12,
+      "session": 1,
+      "title": "Where an assistant may help, and where it may not",
+      "text": "AI policy Where an assistant may help, and where it may not AI-off The supervised check, and the windows labs of Day 3. AI-tutor The other labs: an assistant may explain; you write the code. AI-full The capstone, defended live: you explain every line, including generated ones. Only Public data goes into an assistant: the course's synthetic data qualifies; a real payments table never does.",
+      "href": "../slides/day1.html#ai-policy"
+    },
+    {
+      "deck": "day1",
+      "id": "check-guarantee",
+      "n": 13,
+      "session": 1,
+      "title": "Which shape and guarantee fit this need?",
+      "text": "Checkpoint Which shape and guarantee fit this need? Every refund must reach finance; an audit service starting next quarter must read the year's refunds. A refund recorded twice is wrong. A queue, at least once, with finance dropping refunds it has already recorded A log, at most once, so no refund is ever recorded twice A log kept for the year, at least once, each refund applied once by its id A log kept for the year, at least once, and nothing else",
+      "href": "../slides/day1.html#check-guarantee"
+    },
+    {
+      "deck": "day1",
+      "id": "lab-1-1",
+      "n": 14,
+      "session": 1,
+      "title": "Addition: one stream as a queue and as a log",
+      "text": "Lab 1.1 · 30 min Addition: one stream as a queue and as a log Send the same order events through a queue and a log, crash a consumer between its two steps, and fill the choice table for five integration needs D1_1_queue_and_log.html Start the lab; run the given queue and log 5 min Write consume() in both commit orders 10 min Crash every 50 events; count what is lost and what is repeated 5 min Fill choices.json for the five needs 7 min Run the check 3 min ✱ Stretch: Add a sixth need from the case and argue its row with a neighbour",
+      "href": "../slides/day1.html#lab-1-1"
+    },
+    {
+      "deck": "day1",
+      "id": "s2",
+      "n": 15,
+      "session": 2,
+      "title": "Partitions, keys and offsets",
+      "text": "Session 2 Partitions, keys and offsets Pick a key that keeps each entity's events in order Read a partition's offsets and say what retention removes Spot a hot partition from the record counts 02",
+      "href": "../slides/day1.html#s2"
+    },
+    {
+      "deck": "day1",
+      "id": "partition-unit",
+      "n": 16,
+      "session": 2,
+      "title": "A topic is split into partitions; order holds inside a partition, not across them",
+      "text": "Partitions A topic is split into partitions; order holds inside a partition, not across them Partition 0 offsets 0, 1, 2, 3 … Partition 1 offsets 0, 1, 2 … Partition 2 offsets 0, 1, 2, 3, 4 … Each partition is an append-only sequence with its own offsets Partitions are read in parallel, so two partitions' events interleave in any order More partitions, more parallel readers; one partition, one reader per group at a time",
+      "href": "../slides/day1.html#partition-unit"
+    },
+    {
+      "deck": "day1",
+      "id": "key-to-partition",
+      "n": 17,
+      "session": 2,
+      "title": "The key picks the partition, so all events of one key stay in order",
+      "text": "Keys The key picks the partition, so all events of one key stay in order Key of 6 partitions of 8 partitions M-003 5 3 M-011 0 6 M-017 3 3 M-020 1 3 Partition = hash(key) modulo the number of partitions Same key, same partition, as long as the count does not change No key: records are spread for balance, and order between them is lost",
+      "href": "../slides/day1.html#key-to-partition"
+    },
+    {
+      "deck": "day1",
+      "id": "choose-the-key",
+      "n": 18,
+      "session": 2,
+      "title": "Key by the entity whose events must stay in order, and nothing coarser",
+      "text": "Choosing the key Key by the entity whose events must stay in order, and nothing coarser Fine enough to spread Many keys of similar size spread evenly over the partitions. Coarse keys make hot partitions A few large keys send most of the traffic to a few partitions, and the busiest one sets the pace for all. Ask: whose events would be wrong if read out of order? That entity is the key.",
+      "href": "../slides/day1.html#choose-the-key"
+    },
+    {
+      "deck": "day1",
+      "id": "offsets",
+      "n": 19,
+      "session": 2,
+      "title": "An offset is a position in one partition; a reader's progress is the next offset it will read",
+      "text": "Offsets An offset is a position in one partition; a reader's progress is the next offset it will read Offsets only grow; a record keeps its offset for as long as it is kept Each partition has a start offset (the oldest kept) and an end offset (the next to be written) A reader stores \"next offset to read\" per partition; restarting there resumes the work Off by one. Storing the offset of the record just handled, rather than the next, repeats that record at every restart.",
+      "href": "../slides/day1.html#offsets"
+    },
+    {
+      "deck": "day1",
+      "id": "retention",
+      "n": 20,
+      "session": 2,
+      "title": "Retention decides how far back a reader can go",
+      "text": "Retention Retention decides how far back a reader can go Delete by time or size Old records are removed after a period or above a size; the partition's start offset moves forward. Compact by key Only the latest record of each key is kept; a record with an empty value, a tombstone, removes the key after a delay. A consumer that falls behind the start offset has lost data: retention is a promise to your slowest reader.",
+      "href": "../slides/day1.html#retention"
+    },
+    {
+      "deck": "day1",
+      "id": "producer-settings",
+      "n": 21,
+      "session": 2,
+      "title": "A producer's retries can repeat a record unless the broker recognises them",
+      "text": "The producer A producer's retries can repeat a record unless the broker recognises them Acknowledgement from all in-sync replicas : the write survives a broker's loss Retries : a timeout does not say whether the write happened, so the producer sends again Idempotent producer : the broker drops a retried batch it already has, per partition Not the whole story. The idempotent producer stops repeats from its own retries, not a second send by your application after a restart: that is Day 4's work.",
+      "href": "../slides/day1.html#producer-settings"
+    },
+    {
+      "deck": "day1",
+      "id": "more-partitions",
+      "n": 22,
+      "session": 2,
+      "title": "Adding partitions later moves keys, and in-flight order with them",
+      "text": "Growth Adding partitions later moves keys, and in-flight order with them After the change, new records of a key may go to another partition while older ones are still being read from the old one. Size the partition count for the parallel readers you expect, with room If you must grow, drain first or accept a window of disorder",
+      "href": "../slides/day1.html#more-partitions"
+    },
+    {
+      "deck": "day1",
+      "id": "check-key",
+      "n": 23,
+      "session": 2,
+      "title": "Which key for the merchant statement events?",
+      "text": "Checkpoint Which key for the merchant statement events? Each merchant's statement events (opened, line added, line corrected, closed) must be read in order by parallel consumers. There are 24 merchants of similar size and six partitions. The merchant id The statement line id The merchant's zone No key, for the best balance",
+      "href": "../slides/day1.html#check-key"
+    },
+    {
+      "deck": "day1",
+      "id": "lab-1-2",
+      "n": 24,
+      "session": 2,
+      "title": "Producers, partitions and consumer groups (part 1 of 3)",
+      "text": "Lab 1.2 · 35 min Producers, partitions and consumer groups (part 1 of 3) Produce the order and courier events with a key of your choice, compare three keyings for order and balance, and apply retention D1_2_keys_and_partitions.html Start the lab; read the producer and the topic settings 5 min Write key_for() and produce_all() 12 min Compare keying by order, by zone and with no key 8 min Apply retention at the end of the hour; read what is left 5 min Run the check 5 min ✱ Stretch: Find the busiest key and its partition: would more partitions help it?",
+      "href": "../slides/day1.html#lab-1-2"
+    },
+    {
+      "deck": "day1",
+      "id": "s3",
+      "n": 25,
+      "session": 3,
+      "title": "Consumer groups",
+      "text": "Session 3 Consumer groups Explain how a group shares partitions and what a rebalance moves Commit offsets so that a member's crash repeats records rather than losing them Read lag per partition and say what it means 03",
+      "href": "../slides/day1.html#s3"
+    },
+    {
+      "deck": "day1",
+      "id": "group-shares",
+      "n": 26,
+      "session": 3,
+      "title": "A group shares the partitions: each partition has one reader in the group at a time",
+      "text": "Consumer groups A group shares the partitions: each partition has one reader in the group at a time Inside a group The work is divided: queue-like. Three members, six partitions: two partitions each. Across groups Every group reads everything: log-like. The dispatch screen and billing are two groups.",
+      "href": "../slides/day1.html#group-shares"
+    },
+    {
+      "deck": "day1",
+      "id": "committed-offsets",
+      "n": 27,
+      "session": 3,
+      "title": "The group remembers, per partition, the next offset to read",
+      "text": "Committed offsets The group remembers, per partition, the next offset to read A member commits after handling a batch, not after every record: commits cost a write Whatever was handled after the last commit is handled again by the next reader The commit interval is the size of the repeat after a crash The rule of Session 1, scaled up. Handle, then commit: at least once. The batch size sets how much \"at least\" can be.",
+      "href": "../slides/day1.html#committed-offsets"
+    },
+    {
+      "deck": "day1",
+      "id": "rebalance",
+      "n": 28,
+      "session": 3,
+      "title": "When a member joins or dies, the group moves its partitions to the others",
+      "text": "Rebalance When a member joins or dies, the group moves its partitions to the others Before m1: 0, 1 · m2: 2, 3 · m3: 4, 5 → m3 dies its last batch was handled, not committed → After m1: 0, 1, 2 · m2: 3, 4, 5, from the committed offsets The partitions move whole, so each key still has one reader; the uncommitted records are read again.",
+      "href": "../slides/day1.html#rebalance"
+    },
+    {
+      "deck": "day1",
+      "id": "lag",
+      "n": 29,
+      "session": 3,
+      "title": "Lag is how far a group is behind the end of each partition",
+      "text": "Lag Lag is how far a group is behind the end of each partition Lag = end offset minus committed offset, per partition Growing lag: the group handles less than arrives; steady lag: it keeps up Lag in records is not lag in seconds: compare the oldest unread event's time with now",
+      "href": "../slides/day1.html#lag"
+    },
+    {
+      "deck": "day1",
+      "id": "order-under-parallel",
+      "n": 30,
+      "session": 3,
+      "title": "Per-key order survives parallel consumers; global order does not",
+      "text": "Order Per-key order survives parallel consumers; global order does not Kept Each order's events in the order they were written, because one partition holds them and one member reads it. Not kept The order between two orders' events; the order of events by time across partitions. If something needs a global order, it needs one partition, and gives up parallel reading for it.",
+      "href": "../slides/day1.html#order-under-parallel"
+    },
+    {
+      "deck": "day1",
+      "id": "members-limit",
+      "n": 31,
+      "session": 3,
+      "title": "A group cannot use more members than partitions",
+      "text": "Scaling A group cannot use more members than partitions Six partitions: a seventh member waits idle, ready to take over A slow handler is helped by more partitions and members; a hot key is not Work inside one key can be parallel only if order inside the key does not matter",
+      "href": "../slides/day1.html#members-limit"
+    },
+    {
+      "deck": "day1",
+      "id": "check-commit",
+      "n": 32,
+      "session": 3,
+      "title": "What happens to these records?",
+      "text": "Checkpoint What happens to these records? A billing member commits every 50 records, after handling them. It handles records 200 to 237 of its partition, then its process is killed. Another member takes over the partition. Records 200 to 237 are lost, because the member that handled them is gone and nobody reads them again The new member starts at record 238 The new member starts the partition again from offset 0 The new member starts at record 200, and records 200 to 237 are handled twice",
+      "href": "../slides/day1.html#check-commit"
+    },
+    {
+      "deck": "day1",
+      "id": "lab-1-3",
+      "n": 33,
+      "session": 3,
+      "title": "Producers, partitions and consumer groups (part 2 of 3)",
+      "text": "Lab 1.3 · 35 min Producers, partitions and consumer groups (part 2 of 3) Three consumer processes share the orders topic; one dies with records it has not committed; the other two take over and per-key order holds D1_3_consumer_groups.html Start the lab; read the group and offset calls 5 min Write consume_member() 13 min Run three members, then two after one dies 7 min Read the per-key order evidence and the lag 5 min Run the check 5 min ✱ Stretch: Make the member commit before it processes: what does the evidence show now?",
+      "href": "../slides/day1.html#lab-1-3"
+    },
+    {
+      "deck": "day1",
+      "id": "s4",
+      "n": 34,
+      "session": 4,
+      "title": "Event schemas and compatibility",
+      "text": "Session 4 Event schemas and compatibility Register a schema and read records written with an older version Say whether a change is backward, forward or fully compatible Order the upgrade of producers and consumers for a compatibility mode 04",
+      "href": "../slides/day1.html#s4"
+    },
+    {
+      "deck": "day1",
+      "id": "why-schemas",
+      "n": 35,
+      "session": 4,
+      "title": "Producers and consumers change at different times; the schema is their contract",
+      "text": "Schemas Producers and consumers change at different times; the schema is their contract A log keeps old records: today's consumer reads last month's events Each side deploys on its own schedule: a producer may be ahead of a consumer, or behind it A schema says which fields exist, their types and their defaults",
+      "href": "../slides/day1.html#why-schemas"
+    },
+    {
+      "deck": "day1",
+      "id": "registry",
+      "n": 36,
+      "session": 4,
+      "title": "Each record carries a schema id; the registry checks each new version before it is used",
+      "text": "The registry Each record carries a schema id; the registry checks each new version before it is used Producer registers its schema, gets an id → Record schema id + encoded bytes → Consumer fetches the writer's schema by id, reads with its own A new version that breaks the subject's compatibility rule is refused at registration, before any record is written with it.",
+      "href": "../slides/day1.html#registry"
+    },
+    {
+      "deck": "day1",
+      "id": "compatibility-modes",
+      "n": 37,
+      "session": 4,
+      "title": "Backward, forward, full: who can read whom",
+      "text": "Compatibility Backward, forward, full: who can read whom Mode Guarantees Upgrade first BACKWARD (the registry's default) the new schema reads data written with the previous one consumers FORWARD the previous schema reads data written with the new one producers FULL both either, in any order The transitive variants check against every earlier version, not only the last.",
+      "href": "../slides/day1.html#compatibility-modes"
+    },
+    {
+      "deck": "day1",
+      "id": "resolution",
+      "n": 38,
+      "session": 4,
+      "title": "Reading with a different schema follows three rules",
+      "text": "Avro resolution Reading with a different schema follows three rules A field the writer has and the reader does not: ignored A field the reader has and the writer does not: the reader's default; no default, an error Fields are matched by name: a rename is a removal plus an addition So. Add fields with defaults; remove only fields that had defaults; never rename in place.",
+      "href": "../slides/day1.html#resolution"
+    },
+    {
+      "deck": "day1",
+      "id": "upgrade-order",
+      "n": 39,
+      "session": 4,
+      "title": "The mode tells you which side to upgrade first",
+      "text": "Order of deployment The mode tells you which side to upgrade first BACKWARD Deploy the consumers with the new schema, then the producers. Until then, new consumers read old records with defaults. FORWARD Deploy the producers first: old consumers ignore the new fields they do not know.",
+      "href": "../slides/day1.html#upgrade-order"
+    },
+    {
+      "deck": "day1",
+      "id": "merchant-rename",
+      "n": 40,
+      "session": 4,
+      "title": "The merchant team wants \"category\" renamed to \"segment\"",
+      "text": "A worked example The merchant team wants \"category\" renamed to \"segment\" As proposed Drop category, add segment without a default: a new reader cannot read old records, and an old reader cannot read new ones. Refused under BACKWARD and FORWARD. Made compatible Keep category; add segment with a default. Producers fill both for a while; consumers move to segment; a later version drops category once no reader needs it.",
+      "href": "../slides/day1.html#merchant-rename"
+    },
+    {
+      "deck": "day1",
+      "id": "check-compat",
+      "n": 41,
+      "session": 4,
+      "title": "Which change does the registry accept under BACKWARD?",
+      "text": "Checkpoint Which change does the registry accept under BACKWARD? The merchant event schema has fields merchant_id, zone and category. Which new version passes a BACKWARD check against it? Add opened_on, with no default Add payout_day, with the default 1 Rename zone to zone_code Change zone from a string to an integer",
+      "href": "../slides/day1.html#check-compat"
+    },
+    {
+      "deck": "day1",
+      "id": "lab-1-4",
+      "n": 42,
+      "session": 4,
+      "title": "Producers, partitions and consumer groups (part 3 of 3)",
+      "text": "Lab 1.4 · 35 min Producers, partitions and consumer groups (part 3 of 3) Register the courier event schema, evolve it with compatible changes, see the registry refuse a breaking proposal, and read old and new records with both readers D1_4_schemas.html Start the lab; register v1 and read the proposal 5 min Write evolve(): v2 and v3 14 min Try the proposal; read the refusal 6 min Read old and new records with both readers 5 min Run the check 5 min ✱ Stretch: Set the subject to FULL and try your v3 again: what does it need?",
+      "href": "../slides/day1.html#lab-1-4"
+    },
+    {
+      "deck": "day1",
+      "id": "wrap-up",
+      "n": 43,
+      "session": 4,
+      "title": "What today built",
+      "text": "Day 1 What today built A log, not a queue, for facts several systems need; at least once, with repeats to absorb Keys by entity for per-key order; partitions for parallel readers; retention as a promise Groups that share partitions and repeat what was not committed Schemas that change without breaking readers, checked before use Tomorrow. The payments database's changes, captured from its log without touching its code. Self-study tonight, 30 minutes: the stretch task of one of today's labs, and the practice questions on Day 1.",
+      "href": "../slides/day1.html#wrap-up"
+    },
+    {
+      "deck": "day2",
+      "id": "title",
+      "n": 1,
+      "session": 0,
+      "title": "Change data capture",
+      "text": "SDAIA Academy · Streaming and Change Data Capture Change data capture Day 2: Capture a payments database's changes from its log: deletes, snapshots, schema changes, personal data and the outbox AI Engineering Track4 teaching days + capstone day4 sessions · 4 labsDEV-DAT-203",
+      "href": "../slides/day2.html#title"
+    },
+    {
+      "deck": "day2",
+      "id": "agenda",
+      "n": 2,
+      "session": 0,
+      "title": "Change data capture",
+      "text": "Today Change data capture Session 1 · Log-based versus query-based capture Polling sees the states that happen to be there when it looks; the database's log sees every change Session 2 · Snapshots, deletes and schema changes Start from a snapshot without a gap, carry deletes as tombstones and follow a column added mid-stream Session 3 · Personal data in change streams A change stream copies personal data as it changes: mask at capture, propagate erasure, keep the log only as long as the purpose needs Session 4 · The outbox pattern Write the order and its event in one transaction, and let a relay publish the event",
+      "href": "../slides/day2.html#agenda"
+    },
+    {
+      "deck": "day2",
+      "id": "review-day1",
+      "n": 3,
+      "session": 0,
+      "title": "Which consumer output proves per-key order?",
+      "text": "Review of Day 1 Which consumer output proves per-key order? Two members of a group read a topic of merchant events keyed by merchant id. Which evidence shows that per-key order held? Every member's output is sorted by event time across all merchants, so no event is out of place Both members together handled as many records as the topic holds Each merchant's offsets appear in increasing order, whichever member read them The group's lag is zero on every partition at the end",
+      "href": "../slides/day2.html#review-day1"
+    },
+    {
+      "deck": "day2",
+      "id": "recap-change-feed",
+      "n": 4,
+      "session": 0,
+      "title": "You have merged a change feed into a history table; today you produce the feed",
+      "text": "From DEV-DAT-201 You have merged a change feed into a history table; today you produce the feed Already known A feed of inserts, updates and deletes, merged into current-state and history tables with slowly changing dimensions. New today Where that feed comes from: the database's own log, read without touching the application, with every intermediate state and every delete.",
+      "href": "../slides/day2.html#recap-change-feed"
+    },
+    {
+      "deck": "day2",
+      "id": "s1",
+      "n": 5,
+      "session": 1,
+      "title": "Log-based versus query-based capture",
+      "text": "Session 1 Log-based versus query-based capture Show what polling on a timestamp column misses Read a change event: operation, before, after, position and transaction Explain what a replication slot holds back, and what that costs 01",
+      "href": "../slides/day2.html#s1"
+    },
+    {
+      "deck": "day2",
+      "id": "what-is-cdc",
+      "n": 6,
+      "session": 1,
+      "title": "Change data capture turns every committed change of a table into an event",
+      "text": "Change data capture Change data capture turns every committed change of a table into an event Each insert, update and delete, in commit order, with the row before and after Downstream systems follow the table without querying it The application that owns the table is not changed",
+      "href": "../slides/day2.html#what-is-cdc"
+    },
+    {
+      "deck": "day2",
+      "id": "polling",
+      "n": 7,
+      "session": 1,
+      "title": "Polling asks the table, every few seconds, what changed since last time",
+      "text": "Query-based capture Polling asks the table, every few seconds, what changed since last time SELECT * FROM merchant_contracts WHERE updated_at > :last_seen ORDER BY updated_at; Easy to write; needs only read access and an updated_at column Sees each row as it is when the query runs Loads the source with a query on every interval",
+      "href": "../slides/day2.html#polling"
+    },
+    {
+      "deck": "day2",
+      "id": "polling-misses",
+      "n": 8,
+      "session": 1,
+      "title": "A state that lasts less than the interval, and every delete",
+      "text": "What polling cannot see A state that lasts less than the interval, and every delete Poll contract K is draft → Between polls K becomes active, then suspended → Poll K is suspended: \"active\" never seen → Between polls contract J is deleted → Poll no row to return: J lives on downstream A shorter interval misses fewer states and costs more queries; no interval sees a delete.",
+      "href": "../slides/day2.html#polling-misses"
+    },
+    {
+      "deck": "day2",
+      "id": "transaction-log",
+      "n": 9,
+      "session": 1,
+      "title": "The database already writes every change to its log before it commits",
+      "text": "Log-based capture The database already writes every change to its log before it commits The write-ahead log records each change in commit order, for crash recovery Logical decoding turns it into row changes a reader can use A replication slot is the reader's position in that log: a log sequence number In the kit. A stand-in for that log: a change journal with a position (lsn) and a transaction id for each change, written inside the database by its own triggers, never by the service.",
+      "href": "../slides/day2.html#transaction-log"
+    },
+    {
+      "deck": "day2",
+      "id": "change-event",
+      "n": 10,
+      "session": 1,
+      "title": "A change event carries the operation, the row before and after, and where it came from",
+      "text": "Anatomy A change event carries the operation, the row before and after, and where it came from {\"op\": \"u\", \"before\": {\"contract_id\": \"K-07\"}, \"after\": {\"contract_id\": \"K-07\", \"status\": \"active\"}, \"source\": {\"lsn\": 5120, \"xid\": 88}} op meaning c create (insert) u update d delete r read, during a snapshot",
+      "href": "../slides/day2.html#change-event"
+    },
+    {
+      "deck": "day2",
+      "id": "slot-cost",
+      "n": 11,
+      "session": 1,
+      "title": "A slot holds the database's log until the reader confirms it",
+      "text": "The cost A slot holds the database's log until the reader confirms it A stopped connector makes the database keep its log: disk fills on the source, not on your side. Monitor the slot's lag like a consumer group's lag Drop slots that no reader will come back to",
+      "href": "../slides/day2.html#slot-cost"
+    },
+    {
+      "deck": "day2",
+      "id": "without-touching",
+      "n": 12,
+      "session": 1,
+      "title": "Capture without touching the service's code",
+      "text": "The constraint Capture without touching the service's code Needs A database role allowed to read the log, a slot, and the tables published. Does not need A change to the payments service, its queries or its release plan.",
+      "href": "../slides/day2.html#without-touching"
+    },
+    {
+      "deck": "day2",
+      "id": "tables-in-the-stream",
+      "n": 13,
+      "session": 1,
+      "title": "Changes arrive in commit order, grouped by transaction",
+      "text": "Order Changes arrive in commit order, grouped by transaction Two updates in one transaction share a transaction id A transaction that is rolled back never appears Partition the change topic by primary key: each row's changes stay in order",
+      "href": "../slides/day2.html#tables-in-the-stream"
+    },
+    {
+      "deck": "day2",
+      "id": "check-polling",
+      "n": 14,
+      "session": 1,
+      "title": "What does the poller report?",
+      "text": "Checkpoint What does the poller report? A poller runs every 30 seconds on updated_at. Within one interval, contract K goes from draft to active to suspended, and contract J is deleted. K active, then K suspended, and J deleted K suspended only; nothing about J K suspended, and J deleted Nothing at all, since the poller missed the interval's changes",
+      "href": "../slides/day2.html#check-polling"
+    },
+    {
+      "deck": "day2",
+      "id": "lab-2-1",
+      "n": 15,
+      "session": 1,
+      "title": "Capture changes from a payments database (part 1 of 3)",
+      "text": "Lab 2.1 · 30 min Capture changes from a payments database (part 1 of 3) Run the payments service under load, capture it by polling and from its change journal, and count what polling never saw D2_1_poll_or_log.html Start the lab; run the payments workload 4 min Write poll() 8 min Write read_log() 10 min Compare both captures with the truth 5 min Run the check 3 min ✱ Stretch: Poll twice as often: which misses remain, and why?",
+      "href": "../slides/day2.html#lab-2-1"
+    },
+    {
+      "deck": "day2",
+      "id": "s2",
+      "n": 16,
+      "session": 2,
+      "title": "Snapshots, deletes and schema changes",
+      "text": "Session 2 Snapshots, deletes and schema changes Take a snapshot and stream from its position with no gap and no overlap Carry deletes downstream as tombstones Apply a column added mid-stream in the replica 02",
+      "href": "../slides/day2.html#s2"
+    },
+    {
+      "deck": "day2",
+      "id": "why-snapshot",
+      "n": 17,
+      "session": 2,
+      "title": "The log does not go back forever: a new connector starts with a snapshot",
+      "text": "Starting late The log does not go back forever: a new connector starts with a snapshot The database recycles its old log; the table's current rows are the only full record. Read them first, then follow the log.",
+      "href": "../slides/day2.html#why-snapshot"
+    },
+    {
+      "deck": "day2",
+      "id": "snapshot-position",
+      "n": 18,
+      "session": 2,
+      "title": "Read the log position first, then the rows, then stream from that position",
+      "text": "Snapshot, then stream Read the log position first, then the rows, then stream from that position 1 · Position note where the log is now → 2 · Snapshot read every row, page by page, while writes go on → 3 · Stream every change after the noted position Order matters. Noting the position after the snapshot loses every change made while it was read.",
+      "href": "../slides/day2.html#snapshot-position"
+    },
+    {
+      "deck": "day2",
+      "id": "overlap-harmless",
+      "n": 19,
+      "session": 2,
+      "title": "Seen twice is harmless when each change is applied as \"the row is now this\"",
+      "text": "Overlap Seen twice is harmless when each change is applied as \"the row is now this\" A snapshot row and a later change of the same row: the later one wins Applying the same after image twice gives the same table A gap cannot be repaired; an overlap repairs itself",
+      "href": "../slides/day2.html#overlap-harmless"
+    },
+    {
+      "deck": "day2",
+      "id": "deletes-tombstones",
+      "n": 20,
+      "session": 2,
+      "title": "A delete is an event too, followed by a tombstone for compacted topics",
+      "text": "Deletes A delete is an event too, followed by a tombstone for compacted topics The delete event op: d, with the before image (at least the key). Consumers remove the row. The tombstone Same key, empty value. Compaction then drops every earlier record of that key, and later the tombstone itself.",
+      "href": "../slides/day2.html#deletes-tombstones"
+    },
+    {
+      "deck": "day2",
+      "id": "schema-change",
+      "n": 21,
+      "session": 2,
+      "title": "A column added mid-stream appears in the after images from that point on",
+      "text": "Schema changes A column added mid-stream appears in the after images from that point on The change stream carries the new column; older events do not have it The consumer adds the column when it first sees it, with no value for earlier rows Publish the schema change itself, so that consumers can act before the first new row",
+      "href": "../slides/day2.html#schema-change"
+    },
+    {
+      "deck": "day2",
+      "id": "replay-proof",
+      "n": 22,
+      "session": 2,
+      "title": "Replay the topic alone into an empty table and compare checksums with the source",
+      "text": "The proof Replay the topic alone into an empty table and compare checksums with the source Topic offset 0 to the end → Replay upsert r, c, u; delete on d; skip tombstones → Compare checksum of the replica = checksum of the table Equal checksums prove that the stream lost nothing, repeated nothing harmful and kept the schema change.",
+      "href": "../slides/day2.html#replay-proof"
+    },
+    {
+      "deck": "day2",
+      "id": "check-snapshot",
+      "n": 23,
+      "session": 2,
+      "title": "What did this connector lose?",
+      "text": "Checkpoint What did this connector lose? A connector snapshots the contracts table from position 900 to 950 while writes continue, then notes the position 950 and streams after it. Nothing: the snapshot read every row The changes after position 950, because the stream starts too late to see them Only the deletes made during the snapshot Changes made between 900 and 950 to rows whose page was already read",
+      "href": "../slides/day2.html#check-snapshot"
+    },
+    {
+      "deck": "day2",
+      "id": "lab-2-2",
+      "n": 24,
+      "session": 2,
+      "title": "Capture changes from a payments database (part 2 of 3)",
+      "text": "Lab 2.2 · 35 min Capture changes from a payments database (part 2 of 3) Snapshot the payments table while it changes, stream from the position read before the snapshot, and replay into a replica whose checksum matches the source D2_2_snapshot_and_replay.html Start the lab; read the change event format 4 min Write snapshot_then_stream() 13 min Write replay() with deletes and the new column 10 min Compare the checksums 3 min Run the check 5 min ✱ Stretch: Read the position after the snapshot instead of before: which changes go missing?",
+      "href": "../slides/day2.html#lab-2-2"
+    },
+    {
+      "deck": "day2",
+      "id": "s3",
+      "n": 25,
+      "session": 3,
+      "title": "Personal data in change streams",
+      "text": "Session 3 Personal data in change streams Mask personal fields at capture with a keyed hash Propagate an erasure downstream through a compacted topic Set topic retention to match the stated purpose 03",
+      "href": "../slides/day2.html#s3"
+    },
+    {
+      "deck": "day2",
+      "id": "copies-personal-data",
+      "n": 26,
+      "session": 3,
+      "title": "A change stream copies personal data, every time it changes, to every reader",
+      "text": "Personal data A change stream copies personal data, every time it changes, to every reader The payer's phone and e-mail travel with every update of the payment Each consumer may keep its own copy, for as long as it likes An erasure in the source does not erase the copies already made",
+      "href": "../slides/day2.html#copies-personal-data"
+    },
+    {
+      "deck": "day2",
+      "id": "responsible-use",
+      "n": 27,
+      "session": 3,
+      "title": "The course's rule",
+      "text": "Responsible use The course's rule Change streams copy personal data as it changes, so participants mask personal fields at capture, propagate deletions downstream and set log retention to match the stated purpose.",
+      "href": "../slides/day2.html#responsible-use"
+    },
+    {
+      "deck": "day2",
+      "id": "mask-at-capture",
+      "n": 28,
+      "session": 3,
+      "title": "Replace personal fields before the first write to the log",
+      "text": "Mask at capture Replace personal fields before the first write to the log Keyed hash An HMAC with a secret key: equal values still match, so joins work; without the key nobody can guess the value back. Plain hash Anyone can hash every possible phone number and look the result up: a plain hash of a small space is not masking. Masked at capture, the raw value never reaches the log, so no consumer, backup or replay can leak it.",
+      "href": "../slides/day2.html#mask-at-capture"
+    },
+    {
+      "deck": "day2",
+      "id": "drop-entirely",
+      "n": 29,
+      "session": 3,
+      "title": "A field no consumer needs is dropped, not masked",
+      "text": "Minimise A field no consumer needs is dropped, not masked A card token has no use downstream of payments: masking it still copies something; dropping it copies nothing.",
+      "href": "../slides/day2.html#drop-entirely"
+    },
+    {
+      "deck": "day2",
+      "id": "erasure",
+      "n": 30,
+      "session": 3,
+      "title": "Propagate an erasure downstream with the change itself, then let compaction remove the old records",
+      "text": "Erasure Propagate an erasure downstream with the change itself, then let compaction remove the old records Source the customer's contact set to empty → Stream an update with the empty value, key by key → Compaction older records of those keys are dropped Until compaction runs, the old masked values are still in the log: the delay is part of what you promise.",
+      "href": "../slides/day2.html#erasure"
+    },
+    {
+      "deck": "day2",
+      "id": "retention-purpose",
+      "n": 31,
+      "session": 3,
+      "title": "Keep the log as long as the stated purpose needs, and no longer",
+      "text": "Retention Keep the log as long as the stated purpose needs, and no longer Purpose Topic settings Reconcile for seven days compact by key; delete after seven days; tombstones kept a day Replay to rebuild a replica compact by key: the latest state of each row is enough Audit of every change a separate, access-controlled store, not the shared topic",
+      "href": "../slides/day2.html#retention-purpose"
+    },
+    {
+      "deck": "day2",
+      "id": "before-images",
+      "n": 32,
+      "session": 3,
+      "title": "A full before image copies the old values again",
+      "text": "Before images A full before image copies the old values again With the full row in \"before\", every update re-publishes the previous contact details, the erased ones included. In PostgreSQL the default before image holds the key only; other databases differ, so check yours Ask for full before images only for tables without personal fields",
+      "href": "../slides/day2.html#before-images"
+    },
+    {
+      "deck": "day2",
+      "id": "check-erasure",
+      "n": 33,
+      "session": 3,
+      "title": "Which design meets the rule for a merchant contacts table?",
+      "text": "Checkpoint Which design meets the rule for a merchant contacts table? Merchant contact names and phones change; finance needs to match merchants across systems for 30 days. Publish the raw values and let each consumer mask them A plain hash of the phone, kept on a compacted topic forever A keyed hash at capture, the name dropped, compacted, nothing kept past 30 days Drop the phone and the name entirely, and keep every other field of the table for a year",
+      "href": "../slides/day2.html#check-erasure"
+    },
+    {
+      "deck": "day2",
+      "id": "lab-2-3",
+      "n": 34,
+      "session": 3,
+      "title": "Capture changes from a payments database (part 3 of 3)",
+      "text": "Lab 2.3 · 35 min Capture changes from a payments database (part 3 of 3) Mask payer contacts and drop card tokens at capture, carry the erasure request downstream, and set compaction and retention so the old values leave the log D2_3_personal_data.html Start the lab; create .env from the example; read the erasure request 4 min Write mask() 10 min Write configure_topic() 8 min Run capture and compaction; read the evidence 8 min Run the check 5 min ✱ Stretch: Plan a rotation of the masking key: what happens to joins on the masked field?",
+      "href": "../slides/day2.html#lab-2-3"
+    },
+    {
+      "deck": "day2",
+      "id": "s4",
+      "n": 35,
+      "session": 4,
+      "title": "The outbox pattern",
+      "text": "Session 4 The outbox pattern Explain the dual-write problem Write a row and its event in one database transaction Relay outbox rows at least once and say what consumers must do about repeats 04",
+      "href": "../slides/day2.html#s4"
+    },
+    {
+      "deck": "day2",
+      "id": "dual-write",
+      "n": 36,
+      "session": 4,
+      "title": "Writing to the database and then to the log is two writes, and a crash can split them",
+      "text": "When you own the service Writing to the database and then to the log is two writes, and a crash can split them Commit, then publish A crash in between: the merchant is saved, nobody hears of it. Publish, then commit A crash in between, or a rollback: everybody hears of a merchant that does not exist.",
+      "href": "../slides/day2.html#dual-write"
+    },
+    {
+      "deck": "day2",
+      "id": "outbox",
+      "n": 37,
+      "session": 4,
+      "title": "Write the row and its event in one database transaction; publish the event afterwards",
+      "text": "The outbox Write the row and its event in one database transaction; publish the event afterwards BEGIN; INSERT INTO merchants (...) VALUES (...); INSERT INTO outbox (id, aggregatetype, aggregateid, type, payload) VALUES ('E-...', 'merchant', 'M-021', 'merchant_signed_up', '{...}'); COMMIT; Both rows are saved, or neither A relay, or a change data capture connector, reads the outbox and publishes The event id travels with the event",
+      "href": "../slides/day2.html#outbox"
+    },
+    {
+      "deck": "day2",
+      "id": "relay",
+      "n": 38,
+      "session": 4,
+      "title": "The relay publishes, then marks the row done: at least once",
+      "text": "Publishing The relay publishes, then marks the row done: at least once A crash after publishing and before marking: the row is published again Consumers drop repeats by the event id With log-based capture of the outbox table, the connector is the relay",
+      "href": "../slides/day2.html#relay"
+    },
+    {
+      "deck": "day2",
+      "id": "outbox-hygiene",
+      "n": 39,
+      "session": 4,
+      "title": "Keep the outbox small: remove a row once it is published",
+      "text": "Housekeeping Keep the outbox small: remove a row once it is published An outbox that grows forever slows every insert and becomes a second copy of the data, personal fields included.",
+      "href": "../slides/day2.html#outbox-hygiene"
+    },
+    {
+      "deck": "day2",
+      "id": "event-payload",
+      "n": 40,
+      "session": 4,
+      "title": "An outbox event says what happened in business terms, not which columns changed",
+      "text": "Event design An outbox event says what happened in business terms, not which columns changed Outbox event merchant_signed_up with the fields consumers need, designed and versioned by the owning team. Table change event The row before and after: exact, but shaped by the table, and it changes when the table does.",
+      "href": "../slides/day2.html#event-payload"
+    },
+    {
+      "deck": "day2",
+      "id": "when-outbox",
+      "n": 41,
+      "session": 4,
+      "title": "Outbox or capture of the table?",
+      "text": "Choosing Outbox or capture of the table? Situation Choice You cannot change the service capture the table You own the service and consumers want business events outbox Consumers need every column change for a replica capture the table",
+      "href": "../slides/day2.html#when-outbox"
+    },
+    {
+      "deck": "day2",
+      "id": "check-outbox",
+      "n": 42,
+      "session": 4,
+      "title": "What does the outbox guarantee?",
+      "text": "Checkpoint What does the outbox guarantee? Merchant sign-ups use an outbox; the relay publishes each row, then deletes it, and sometimes crashes in between. No sign-up without its event, and possibly an event twice Every event exactly once, with nothing lost An event can be lost when the database commit fails after the relay has already published An event for a sign-up that was rolled back",
+      "href": "../slides/day2.html#check-outbox"
+    },
+    {
+      "deck": "day2",
+      "id": "lab-2-4",
+      "n": 43,
+      "session": 4,
+      "title": "Addition: an outbox for order events",
+      "text": "Lab 2.4 · 35 min Addition: an outbox for order events Place orders with a dual write and with an outbox, crash between the steps, and count lost and repeated events D2_4_outbox.html Start the lab; run the given dual write with crashes 5 min Write place_order_with_outbox() 10 min Write relay_once() 10 min Compare the two runs 5 min Run the check 5 min ✱ Stretch: Make the consumer skip outbox ids it has seen, and show the repeats vanish",
+      "href": "../slides/day2.html#lab-2-4"
+    },
+    {
+      "deck": "day2",
+      "id": "wrap-up",
+      "n": 44,
+      "session": 4,
+      "title": "What today built",
+      "text": "Day 2 What today built Capture from the database's log: every state, every delete, in commit order A snapshot joined to the stream at the right position, proven by a replay checksum Personal fields masked or dropped at capture, erasure carried downstream, retention set to purpose An outbox where you own the service: nothing lost, repeats recognisable Tomorrow. Time: event time against arrival time, windows, watermarks and state. The windows labs are AI-off.",
+      "href": "../slides/day2.html#wrap-up"
+    },
+    {
+      "deck": "day3",
+      "id": "title",
+      "n": 1,
+      "session": 0,
+      "title": "State and time",
+      "text": "SDAIA Academy · Streaming and Change Data Capture State and time Day 3: Event time, windows, watermarks, keyed state and checkpoints, and joins with tables; the window labs are AI-off AI Engineering Track4 teaching days + capstone day4 sessions · 4 labsDEV-DAT-203",
+      "href": "../slides/day3.html#title"
+    },
+    {
+      "deck": "day3",
+      "id": "agenda",
+      "n": 2,
+      "session": 0,
+      "title": "State and time",
+      "text": "Today State and time Session 1 · Event time and windows Count by when things happened, not by when the platform heard of them Session 2 · Watermarks and late data A watermark says when a window may close; allowed lateness and a side output decide what happens after Session 3 · Keyed state and checkpoints State per key makes a stream remember; a checkpoint saves the state and the positions together Session 4 · Joining streams with tables A table is a changelog by key: join each event with the row as it was when the event happened",
+      "href": "../slides/day3.html#agenda"
+    },
+    {
+      "deck": "day3",
+      "id": "review-day2",
+      "n": 3,
+      "session": 0,
+      "title": "Why does the change stream publish a tombstone after a delete?",
+      "text": "Review of Day 2 Why does the change stream publish a tombstone after a delete? The merchant contacts topic is compacted. Contract J is deleted in the source. So that consumers know they must remove the row from their own replica of the table So that compaction can drop every record of J, and later the tombstone itself So that retention can remove J's records once the period is over So that a replay of the topic recreates J and then removes it again",
+      "href": "../slides/day3.html#review-day2"
+    },
+    {
+      "deck": "day3",
+      "id": "recap-ae306",
+      "n": 4,
+      "session": 0,
+      "title": "If you took AE-306, you met watermarks in one session; today goes further",
+      "text": "From AE-306 If you took AE-306, you met watermarks in one session; today goes further Seen there A single-broker log, event time against arrival time, and the idea of a watermark. New here Allowed lateness and side outputs, a tolerance against a batch recomputation, keyed state, checkpoints and joins with changing tables.",
+      "href": "../slides/day3.html#recap-ae306"
+    },
+    {
+      "deck": "day3",
+      "id": "s1",
+      "n": 5,
+      "session": 1,
+      "title": "Event time and windows",
+      "text": "Session 1 Event time and windows Tell event time from processing time on a timeline Assign events to tumbling, sliding and session windows Predict a windowed count before running it 01",
+      "href": "../slides/day3.html#s1"
+    },
+    {
+      "deck": "day3",
+      "id": "two-clocks",
+      "n": 6,
+      "session": 1,
+      "title": "Event time is when it happened; processing time is when the processor saw it",
+      "text": "Two clocks Event time is when it happened; processing time is when the processor saw it Event time Written into the event at the source. The same however late or often it arrives. Processing time The processor's clock when the event arrives. Changes with network delays, restarts and replays. Count by event time and a replay of last week gives last week's answer; count by processing time and it gives today's.",
+      "href": "../slides/day3.html#two-clocks"
+    },
+    {
+      "deck": "day3",
+      "id": "why-late",
+      "n": 7,
+      "session": 1,
+      "title": "Events arrive late and out of order for ordinary reasons",
+      "text": "Disorder Events arrive late and out of order for ordinary reasons A courier's phone loses signal in a basement and sends its events ten minutes later A producer retries after a timeout; a partition is read behind the others A consumer is restarted and replays an hour",
+      "href": "../slides/day3.html#why-late"
+    },
+    {
+      "deck": "day3",
+      "id": "tumbling",
+      "n": 8,
+      "session": 1,
+      "title": "A tumbling window cuts time into equal pieces that do not overlap",
+      "text": "Windows A tumbling window cuts time into equal pieces that do not overlap 0 to 600 600 to 1,200 1,200 to 1,800 Each event belongs to exactly one window: start = t minus (t modulo the size) An event at 590 belongs to 0 to 600; one at 600 to 600 to 1,200 Per key: one window per zone, merchant or courier",
+      "href": "../slides/day3.html#tumbling"
+    },
+    {
+      "deck": "day3",
+      "id": "sliding-session",
+      "n": 9,
+      "session": 1,
+      "title": "Sliding windows overlap; session windows follow activity",
+      "text": "Other windows Sliding windows overlap; session windows follow activity Sliding Ten minutes long, every five minutes: each event is in two windows. A smoother trend, twice the work. Session Closed by a gap of inactivity: a courier's stretch of work ends after ten quiet minutes. Lengths vary per key.",
+      "href": "../slides/day3.html#sliding-session"
+    },
+    {
+      "deck": "day3",
+      "id": "processing-time-replay",
+      "n": 10,
+      "session": 1,
+      "title": "A processing-time window puts a late event in the wrong window, and a repeat in two",
+      "text": "What goes wrong A processing-time window puts a late event in the wrong window, and a repeat in two Late event Happened at 590, arrived at 640: counted in 600 to 1,200 by processing time, in 0 to 600 by event time. Repeat Sent twice, a minute apart: counted twice by a processor that does not know event ids.",
+      "href": "../slides/day3.html#processing-time-replay"
+    },
+    {
+      "deck": "day3",
+      "id": "ai-off-reminder",
+      "n": 11,
+      "session": 1,
+      "title": "Labs 3.1 to 3.3: paper, your editor and the lab page only",
+      "text": "AI-off Labs 3.1 to 3.3: paper, your editor and the lab page only Predicting a window's output by hand is the skill the supervised check tests; an assistant would do it for you and leave you without it.",
+      "href": "../slides/day3.html#ai-off-reminder"
+    },
+    {
+      "deck": "day3",
+      "id": "window-arithmetic",
+      "n": 12,
+      "session": 1,
+      "title": "Two questions for every event: which window by event time, and which by arrival",
+      "text": "By hand Two questions for every event: which window by event time, and which by arrival Event Event time Arrival Event-time window Arrival window a 520 522 0 to 600 0 to 600 d 610 612 600 to 1,200 600 to 1,200 f 580 668 0 to 600 600 to 1,200",
+      "href": "../slides/day3.html#window-arithmetic"
+    },
+    {
+      "deck": "day3",
+      "id": "check-windows",
+      "n": 13,
+      "session": 1,
+      "title": "Where does event h go?",
+      "text": "Checkpoint Where does event h go? Ten-minute windows from 0. Event h happened at 595 and arrived at 760. A copy of event a (event time 520) arrives at 700. h in 600 to 1,200 by event time; the copy counted again h in 0 to 600 by event time; the copy counted again h in 0 to 600 by event time, 600 to 1,200 by arrival; copy ignored h in 0 to 600 by event time and by arrival; the copy ignored as a repeat",
+      "href": "../slides/day3.html#check-windows"
+    },
+    {
+      "deck": "day3",
+      "id": "lab-3-1",
+      "n": 14,
+      "session": 1,
+      "title": "Windows and watermarks on late events (AI-off) (part 1 of 3)",
+      "text": "Lab 3.1 · 30 min Windows and watermarks on late events (AI-off) (part 1 of 3) On paper first: predict per-zone counts for an eight-event timeline in event time and in processing time; then write the window functions and compare D3_1_event_time.html Start the lab; read the timeline 3 min Predict both tables on paper 9 min Write window_start() and count_by_event_time() 10 min Run predict; compare with your paper 5 min Run the check 3 min ✱ Stretch: Predict again with 10-minute windows that slide every 5 minutes",
+      "href": "../slides/day3.html#lab-3-1"
+    },
+    {
+      "deck": "day3",
+      "id": "s2",
+      "n": 15,
+      "session": 2,
+      "title": "Watermarks and late data",
+      "text": "Session 2 Watermarks and late data Compute a watermark from a bound on disorder Send events later than the allowed lateness to a side output State a tolerance and compare a streaming result with a batch recomputation 02",
+      "href": "../slides/day3.html#s2"
+    },
+    {
+      "deck": "day3",
+      "id": "when-to-close",
+      "n": 16,
+      "session": 2,
+      "title": "A window can never be sure that its last event has arrived",
+      "text": "The problem A window can never be sure that its last event has arrived Wait too little and late events are missed; wait too long and nobody sees a result in time.",
+      "href": "../slides/day3.html#when-to-close"
+    },
+    {
+      "deck": "day3",
+      "id": "watermark",
+      "n": 17,
+      "session": 2,
+      "title": "A watermark says: events older than this are not expected any more",
+      "text": "Watermarks A watermark says: events older than this are not expected any more Watermark = the largest event time seen so far, minus a bound on disorder It only moves forward, as newer events arrive When it passes a window's end, the window emits its result A guess, not a fact. The bound is your estimate of how late events can be; events later than it still arrive.",
+      "href": "../slides/day3.html#watermark"
+    },
+    {
+      "deck": "day3",
+      "id": "watermark-example",
+      "n": 18,
+      "session": 2,
+      "title": "Bound 30 s, ten-minute windows: the watermark passes 600 at event e",
+      "text": "Worked example Bound 30 s, ten-minute windows: the watermark passes 600 at event e Event Event time Arrival Watermark after What happens a, b 520, 560 522, 565 530 counted in 0 to 600 d 610 612 580 counted in 600 to 1,200 c 590 640 580 counted in 0 to 600: still open e 650 655 620 0 to 600 emits 3 f 580 668 620 late: 0 to 600 updated to 4 h 595 760 670 too late: side output",
+      "href": "../slides/day3.html#watermark-example"
+    },
+    {
+      "deck": "day3",
+      "id": "allowed-lateness",
+      "n": 19,
+      "session": 2,
+      "title": "Allowed lateness keeps a fired window open for updates a little longer",
+      "text": "Allowed lateness Allowed lateness keeps a fired window open for updates a little longer The first result comes when the watermark passes the window's end A late event within the lateness updates it: consumers get a corrected figure When the watermark passes end plus lateness, the window is closed and its state dropped",
+      "href": "../slides/day3.html#allowed-lateness"
+    },
+    {
+      "deck": "day3",
+      "id": "side-output",
+      "n": 20,
+      "session": 2,
+      "title": "Events later than everything go to a side output, not to the floor",
+      "text": "Side output Events later than everything go to a side output, not to the floor The side output keeps every event the windows could not take, so that the stream's result plus the side output still accounts for everything.",
+      "href": "../slides/day3.html#side-output"
+    },
+    {
+      "deck": "day3",
+      "id": "tolerance",
+      "n": 21,
+      "session": 2,
+      "title": "State a tolerance, then compare the stream with a batch recomputation",
+      "text": "Correctness State a tolerance, then compare the stream with a batch recomputation The batch recomputation Every event, once, by event time, after the fact: the reference figure. The tolerance Agreed with the users before the build: how much may be missing from the stream, and that the side output accounts for all of it.",
+      "href": "../slides/day3.html#tolerance"
+    },
+    {
+      "deck": "day3",
+      "id": "settings-tradeoff",
+      "n": 22,
+      "session": 2,
+      "title": "The bound sets when the first figure appears; the lateness sets how long it can still change",
+      "text": "Tuning The bound sets when the first figure appears; the lateness sets how long it can still change Raise Gain Cost Bound fewer late events every result appears later Allowed lateness fewer events lost to the side output more updates, more state kept open",
+      "href": "../slides/day3.html#settings-tradeoff"
+    },
+    {
+      "deck": "day3",
+      "id": "check-watermark",
+      "n": 23,
+      "session": 2,
+      "title": "When does the window 600 to 1,200 emit, and until when can it change?",
+      "text": "Checkpoint When does the window 600 to 1,200 emit, and until when can it change? Bound 30 s, allowed lateness 60 s, ten-minute windows. It emits when an event with time 1,200 arrives; it can change until one with 1,260 arrives It emits when an event with time 1,230 arrives; it can change until one with 1,290 arrives It emits when an event with time 1,290 arrives, only once, and it never changes after that point It emits when an event with time 1,170 arrives; it can change until one with 1,230 arrives",
+      "href": "../slides/day3.html#check-watermark"
+    },
+    {
+      "deck": "day3",
+      "id": "lab-3-2",
+      "n": 24,
+      "session": 2,
+      "title": "Windows and watermarks on late events (AI-off) (part 2 of 3)",
+      "text": "Lab 3.2 · 35 min Windows and watermarks on late events (AI-off) (part 2 of 3) Count deliveries per zone in 5-minute windows with a watermark and allowed lateness, and tune both until the result is within the stated tolerance of the batch recomputation D3_2_watermarks.html Start the lab; read the tolerance and the harness 3 min Write watermark(), on_event() and batch() 15 min Run with the defaults; read what is missing and the side output 5 min Tune the bound and the lateness until within tolerance 7 min Run the check 5 min ✱ Stretch: Count the extra emits each minute of lateness costs",
+      "href": "../slides/day3.html#lab-3-2"
+    },
+    {
+      "deck": "day3",
+      "id": "s3",
+      "n": 25,
+      "session": 3,
+      "title": "Keyed state and checkpoints",
+      "text": "Session 3 Keyed state and checkpoints Keep per-key state and say how it grows Take a checkpoint of state and positions together Restore after a crash with nothing lost and nothing repeated 03",
+      "href": "../slides/day3.html#s3"
+    },
+    {
+      "deck": "day3",
+      "id": "keyed-state",
+      "n": 26,
+      "session": 3,
+      "title": "Keyed state lets a stream remember, one key at a time",
+      "text": "State Keyed state lets a stream remember, one key at a time Per merchant: orders open now, picked up today, the last status Each key's state lives with the partition that holds the key The processor reads and updates it for every event of that key {\"open\": [\"O-000512\", \"O-000530\"], \"picked_up_today\": 41}",
+      "href": "../slides/day3.html#keyed-state"
+    },
+    {
+      "deck": "day3",
+      "id": "state-grows",
+      "n": 27,
+      "session": 3,
+      "title": "State grows with the keys and with what each key remembers",
+      "text": "Size State grows with the keys and with what each key remembers A set of every event id seen grows for ever unless it expires Expire state a little after the allowed lateness: nothing older can still arrive",
+      "href": "../slides/day3.html#state-grows"
+    },
+    {
+      "deck": "day3",
+      "id": "checkpoint-concept",
+      "n": 28,
+      "session": 3,
+      "title": "A checkpoint saves the state and the read positions together, as one consistent snapshot",
+      "text": "Checkpoints A checkpoint saves the state and the read positions together, as one consistent snapshot Positions next offset of each partition + State every key's state at that point = Checkpoint where to resume, and what was known there",
+      "href": "../slides/day3.html#checkpoint-concept"
+    },
+    {
+      "deck": "day3",
+      "id": "restore",
+      "n": 29,
+      "session": 3,
+      "title": "After a crash: load the last checkpoint, then read again from its positions",
+      "text": "Recovery After a crash: load the last checkpoint, then read again from its positions Events applied after the checkpoint are read again, and applied to the state as it was then So the state ends exactly as if the crash never happened The cost: the work since the checkpoint is done twice The trap. State and position saved separately: a crash between the two writes applies some events twice, or never.",
+      "href": "../slides/day3.html#restore"
+    },
+    {
+      "deck": "day3",
+      "id": "atomic-file",
+      "n": 30,
+      "session": 3,
+      "title": "Write the new checkpoint beside the old one, then rename it over",
+      "text": "Writing it safely Write the new checkpoint beside the old one, then rename it over A rename replaces a file whole: a crash leaves the old checkpoint or the new one, never half of each.",
+      "href": "../slides/day3.html#atomic-file"
+    },
+    {
+      "deck": "day3",
+      "id": "state-vs-effects",
+      "n": 31,
+      "session": 3,
+      "title": "A checkpoint makes the state exact; what the job already sent out is another matter",
+      "text": "The limit A checkpoint makes the state exact; what the job already sent out is another matter Results written to a database or a topic before the crash are written again after the restore, unless the sink takes part.",
+      "href": "../slides/day3.html#state-vs-effects"
+    },
+    {
+      "deck": "day3",
+      "id": "alignment",
+      "n": 32,
+      "session": 3,
+      "title": "A consistent checkpoint across parallel inputs needs coordination",
+      "text": "In real processors A consistent checkpoint across parallel inputs needs coordination Processors align the checkpoint across their inputs; modes that skip alignment are faster and can apply some records twice after a restore.",
+      "href": "../slides/day3.html#alignment"
+    },
+    {
+      "deck": "day3",
+      "id": "check-checkpoint",
+      "n": 33,
+      "session": 3,
+      "title": "What does this job count after its crash?",
+      "text": "Checkpoint What does this job count after its crash? A job counting pickups per merchant saves its state at record 4,000, then its position in a second file. It crashes after the first write and before the second; the last saved position is 3,000. Every pickup exactly once, because the state was saved first Records 3,000 to 3,999 lost from the counts Records 3,000 to 3,999 counted twice Every pickup from record 0 counted twice",
+      "href": "../slides/day3.html#check-checkpoint"
+    },
+    {
+      "deck": "day3",
+      "id": "lab-3-3",
+      "n": 34,
+      "session": 3,
+      "title": "Windows and watermarks on late events (AI-off) (part 3 of 3)",
+      "text": "Lab 3.3 · 35 min Windows and watermarks on late events (AI-off) (part 3 of 3) Keep per-courier state across the replay, checkpoint state with positions, crash, restore and prove the results equal an uninterrupted run D3_3_state_and_checkpoints.html Start the lab; read the state the job keeps 4 min Write update() 10 min Write take_checkpoint() and restore() 10 min Crash, restore and compare checksums 6 min Run the check 5 min ✱ Stretch: Checkpoint the state without the position: show the double count it causes",
+      "href": "../slides/day3.html#lab-3-3"
+    },
+    {
+      "deck": "day3",
+      "id": "s4",
+      "n": 35,
+      "session": 4,
+      "title": "Joining streams with tables",
+      "text": "Session 4 Joining streams with tables Treat a table as a changelog keyed by its primary key Join each event with the row as it was at the event's time Say when the latest value is the right join and when it is wrong 04",
+      "href": "../slides/day3.html#s4"
+    },
+    {
+      "deck": "day3",
+      "id": "table-changelog",
+      "n": 36,
+      "session": 4,
+      "title": "A table is the latest state of a changelog; a changelog is a table's history",
+      "text": "Tables and streams A table is the latest state of a changelog; a changelog is a table's history Stream to table Apply each change by key: the table is what is left. Table to stream Capture each change, as on Day 2: the stream is how it got there.",
+      "href": "../slides/day3.html#table-changelog"
+    },
+    {
+      "deck": "day3",
+      "id": "lookup-join",
+      "n": 37,
+      "session": 4,
+      "title": "Joining an event with a table asks: which version of the row?",
+      "text": "Enrichment Joining an event with a table asks: which version of the row? Latest The row as the table holds it when the join runs. Simple; changes if the join runs again later. As of the event The row as it was at the event's time. Needs the table's history, not only its current state.",
+      "href": "../slides/day3.html#lookup-join"
+    },
+    {
+      "deck": "day3",
+      "id": "as-of",
+      "n": 38,
+      "session": 4,
+      "title": "For each event, the last version of the row at or before the event's time",
+      "text": "As-of join For each event, the last version of the row at or before the event's time M-011's fee rate valid from 8% 0 7% 1,800 9% 3,000 An order at 2,400 is charged 7%, whatever the rate is when the statement runs.",
+      "href": "../slides/day3.html#as-of"
+    },
+    {
+      "deck": "day3",
+      "id": "which-question",
+      "n": 39,
+      "session": 4,
+      "title": "The two joins answer different questions; pick by the question",
+      "text": "Choosing The two joins answer different questions; pick by the question Question Join What fee applied when the order was placed? as of the event Which merchants are on the 9% rate now? latest Was the merchant suspended when the courier collected? as of the event",
+      "href": "../slides/day3.html#which-question"
+    },
+    {
+      "deck": "day3",
+      "id": "history-retention",
+      "n": 40,
+      "session": 4,
+      "title": "An as-of join must keep each key's versions as long as events can be late",
+      "text": "State again An as-of join must keep each key's versions as long as events can be late A version dropped too early leaves a late event with the wrong row, or none.",
+      "href": "../slides/day3.html#history-retention"
+    },
+    {
+      "deck": "day3",
+      "id": "streaming-sql-join",
+      "n": 41,
+      "session": 4,
+      "title": "Streaming SQL offers both joins; the as-of one is usually called a temporal join",
+      "text": "In the tools Streaming SQL offers both joins; the as-of one is usually called a temporal join The table side is a versioned table, built from a changelog with event times The engine keeps the versions as state and expires them with the watermark",
+      "href": "../slides/day3.html#streaming-sql-join"
+    },
+    {
+      "deck": "day3",
+      "id": "join-cost",
+      "n": 42,
+      "session": 4,
+      "title": "The table side of a join is state, and costs memory per key",
+      "text": "Cost The table side of a join is state, and costs memory per key A small table with few versions is cheap to keep; a large one with many versions may be better looked up in a database, at a cost in latency.",
+      "href": "../slides/day3.html#join-cost"
+    },
+    {
+      "deck": "day3",
+      "id": "check-join",
+      "n": 43,
+      "session": 4,
+      "title": "Which fee does the monthly statement apply?",
+      "text": "Checkpoint Which fee does the monthly statement apply? M-011's rate was 8% from 0, 7% from 1,800 and 9% from 3,000. The statement runs at the end of the month and must charge each order the rate in force when it was placed. 9% on every order, the rate the table holds when the statement runs 8% on every order, since that was M-011's rate when it signed up The time-weighted average of the three rates over the month 8% before 1,800, 7% from 1,800, 9% from 3,000, per order",
+      "href": "../slides/day3.html#check-join"
+    },
+    {
+      "deck": "day3",
+      "id": "lab-3-4",
+      "n": 44,
+      "session": 4,
+      "title": "Addition: enrich deliveries with the payment status",
+      "text": "Lab 3.4 · 35 min Addition: enrich deliveries with the payment status Enrich each delivery with the payment status as of its event time and with the latest status, and count where the two disagree D3_4_stream_table_join.html Start the lab; read the payment changes 4 min Write status_as_of() 12 min Write status_latest() 6 min Compare the two enrichments 8 min Run the check 5 min ✱ Stretch: List the deliveries made while their payment had failed, and say who should hear of them",
+      "href": "../slides/day3.html#lab-3-4"
+    },
+    {
+      "deck": "day3",
+      "id": "wrap-up",
+      "n": 45,
+      "session": 4,
+      "title": "What today built",
+      "text": "Day 3 What today built Counts by event time, the same on every replay Watermarks and allowed lateness tuned to a stated tolerance, with a side output and a batch reference Keyed state checkpointed with its positions, restored exactly Joins that pick the row's version by the question Tomorrow. Effects outside the processor: sinks that never double count, dead letters, tables and views, and what freshness costs.",
+      "href": "../slides/day3.html#wrap-up"
+    },
+    {
+      "deck": "day4",
+      "id": "title",
+      "n": 1,
+      "session": 0,
+      "title": "Correctness, tables and views",
+      "text": "SDAIA Academy · Streaming and Change Data Capture Correctness, tables and views Day 4: Effects exactly once through crashes, dead letters and replays; streaming into a table; views, latency and cost AI Engineering Track4 teaching days + capstone day4 sessions · 4 labsDEV-DAT-203",
+      "href": "../slides/day4.html#title"
+    },
+    {
+      "deck": "day4",
+      "id": "agenda",
+      "n": 2,
+      "session": 0,
+      "title": "Correctness, tables and views",
+      "text": "Today Correctness, tables and views Session 1 · Delivery guarantees and idempotent sinks What must happen once is the effect, not the delivery: an idempotent sink, or results and offsets in one transaction Session 2 · Lag, back-pressure, dead letters and replays Keep the pipeline moving: watch lag, slow the source down, set aside what cannot be read, and replay from offsets Session 3 · Streams into open table formats A micro-batch becomes a table commit: readers see all of it or none; small files are the price of freshness Session 4 · Views, latency budgets and running cost Keep a view up to date from each commit, measure what freshness costs, and choose streaming, micro-batch or batch per request",
+      "href": "../slides/day4.html#agenda"
+    },
+    {
+      "deck": "day4",
+      "id": "review-day3",
+      "n": 3,
+      "session": 0,
+      "title": "What does the side output plus the stream account for?",
+      "text": "Review of Day 3 What does the side output plus the stream account for? A windowed count of pickups per merchant runs with a watermark, allowed lateness and a side output. The batch recomputation runs the next morning. Every pickup event received, repeats included Only the events that arrived before the watermark passed their window's end Every distinct pickup: window figures plus side output equal the batch Most pickups; the side output holds errors to be thrown away",
+      "href": "../slides/day4.html#review-day3"
+    },
+    {
+      "deck": "day4",
+      "id": "recap-table-formats",
+      "n": 4,
+      "session": 0,
+      "title": "You have used table snapshots and compaction in batch; today a stream writes the table",
+      "text": "From DEV-DAT-201 You have used table snapshots and compaction in batch; today a stream writes the table Already known Open table formats keep data files and a log of snapshots; readers see a snapshot; compaction rewrites small files. New today A commit every few seconds, made idempotent so a crashed writer can repeat it; small files as the price of freshness.",
+      "href": "../slides/day4.html#recap-table-formats"
+    },
+    {
+      "deck": "day4",
+      "id": "s1",
+      "n": 5,
+      "session": 1,
+      "title": "Delivery guarantees and idempotent sinks",
+      "text": "Session 1 Delivery guarantees and idempotent sinks Say why the guarantee that matters is about effects, not deliveries Make a sink idempotent with a record of what it has counted Store offsets with the results in one transaction 01",
+      "href": "../slides/day4.html#s1"
+    },
+    {
+      "deck": "day4",
+      "id": "effects",
+      "n": 6,
+      "session": 1,
+      "title": "What must happen once is the effect: the count, the row, the charge",
+      "text": "End to end What must happen once is the effect: the count, the row, the charge Messages will be delivered more than once somewhere between the source and the result; the result must still count each one once. From source to log: the producer's retries Inside the processor: restored state, Day 3 From processor to result: this session",
+      "href": "../slides/day4.html#effects"
+    },
+    {
+      "deck": "day4",
+      "id": "where-repeats",
+      "n": 7,
+      "session": 1,
+      "title": "Three sources of repeats, each needing its own protection",
+      "text": "Where repeats come from Three sources of repeats, each needing its own protection Source Protection The producer sends again after a timeout the event id, recognised by the sink A consumer crashes after writing, before committing results and position in one transaction Someone replays a topic on purpose both of the above",
+      "href": "../slides/day4.html#where-repeats"
+    },
+    {
+      "deck": "day4",
+      "id": "idempotent-sink",
+      "n": 8,
+      "session": 1,
+      "title": "A sink is idempotent when writing the same thing twice leaves the same result",
+      "text": "Idempotent sink A sink is idempotent when writing the same thing twice leaves the same result Naturally idempotent An upsert of a row by its key: the second write replaces the first with the same values. Not idempotent An increment: \"add one to Z05\" twice adds two. Make it idempotent by recording which ids were added.",
+      "href": "../slides/day4.html#idempotent-sink"
+    },
+    {
+      "deck": "day4",
+      "id": "transactional-sink",
+      "n": 9,
+      "session": 1,
+      "title": "Write the results and the position in one transaction",
+      "text": "Transactional sink Write the results and the position in one transaction BEGIN; INSERT OR IGNORE INTO applied (event_id) VALUES (:id); -- add to the merchant's count only if a row was inserted INSERT OR REPLACE INTO positions (partition, next) VALUES (:p, :next); COMMIT; On restart, read the position from the results database: it is exactly where the results stop.",
+      "href": "../slides/day4.html#transactional-sink"
+    },
+    {
+      "deck": "day4",
+      "id": "in-the-tools",
+      "n": 10,
+      "session": 1,
+      "title": "The real tools offer the same two moves under other names",
+      "text": "In the tools The real tools offer the same two moves under other names Kafka transactions : output records and consumer offsets committed together; readers set to read committed see only committed output Spark foreachBatch : each micro-batch has an id; a sink that remembers ids skips a batch written before Delta Lake : an application id and version on each write; a repeated version is skipped",
+      "href": "../slides/day4.html#in-the-tools"
+    },
+    {
+      "deck": "day4",
+      "id": "batch-id",
+      "n": 11,
+      "session": 1,
+      "title": "A batch read again after a crash must get the same identity as before",
+      "text": "The batch's identity A batch read again after a crash must get the same identity as before Derive it from where the batch ends in its partition, not from a counter in memory, which a crash resets.",
+      "href": "../slides/day4.html#batch-id"
+    },
+    {
+      "deck": "day4",
+      "id": "prove-it",
+      "n": 12,
+      "session": 1,
+      "title": "Prove it with counts and checksums against the source, after a real crash",
+      "text": "Evidence Prove it with counts and checksums against the source, after a real crash Distinct ids in the source equal rows in the result A checksum of the result equals one of the source's valid records The run log shows the crash and the restart",
+      "href": "../slides/day4.html#prove-it"
+    },
+    {
+      "deck": "day4",
+      "id": "check-sink",
+      "n": 13,
+      "session": 1,
+      "title": "Which design never double counts a pickup?",
+      "text": "Checkpoint Which design never double counts a pickup? A processor counts pickups per merchant from a topic with producer repeats, and can crash anywhere. Increment the counts, then commit the log offsets after each batch Counts and offsets in one transaction, without recording event ids Counts in one transaction, then the event ids appended to a file of seen ids Event ids, counts and offsets all in one transaction",
+      "href": "../slides/day4.html#check-sink"
+    },
+    {
+      "deck": "day4",
+      "id": "lab-4-1",
+      "n": 14,
+      "session": 1,
+      "title": "Crash, restart and prove there is no double counting (part 1 of 2)",
+      "text": "Lab 4.1 · 30 min Crash, restart and prove there is no double counting (part 1 of 2) A processor that dies mid-batch counts deliveries per zone; make it write counts, counted ids and offsets in one transaction and show it never counts twice D4_1_idempotent_sink.html Start the lab; run the given processor; read its totals 4 min Write transactional_batch() 12 min Write transactional_position() 4 min Compare totals per zone with the distinct events 5 min Run the check 5 min ✱ Stretch: Drop the counted table and keep only the offsets in the transaction: still exact?",
+      "href": "../slides/day4.html#lab-4-1"
+    },
+    {
+      "deck": "day4",
+      "id": "s2",
+      "n": 15,
+      "session": 2,
+      "title": "Lag, back-pressure, dead letters and replays",
+      "text": "Session 2 Lag, back-pressure, dead letters and replays Read lag and say when back-pressure is needed Send a record that cannot be parsed to a dead-letter topic Recover a loader killed at any moment with nothing lost or repeated 02",
+      "href": "../slides/day4.html#s2"
+    },
+    {
+      "deck": "day4",
+      "id": "lag-day4",
+      "n": 16,
+      "session": 2,
+      "title": "Lag tells you whether the pipeline keeps up, and how stale its results are",
+      "text": "Lag Lag tells you whether the pipeline keeps up, and how stale its results are Records behind, per partition, from the group's offsets Seconds behind: now minus the event time of the oldest unread record Alert on growth, not on a fixed number: a busy hour has a lag that clears",
+      "href": "../slides/day4.html#lag-day4"
+    },
+    {
+      "deck": "day4",
+      "id": "back-pressure",
+      "n": 17,
+      "session": 2,
+      "title": "When the sink is slower than the source, something must slow down or queue up",
+      "text": "Back-pressure When the sink is slower than the source, something must slow down or queue up Bounded buffers The processor reads only as fast as it can write; the log keeps the rest. Lag grows; nothing is lost. Unbounded buffers The processor reads ahead into memory until it falls over, and loses what it held.",
+      "href": "../slides/day4.html#back-pressure"
+    },
+    {
+      "deck": "day4",
+      "id": "dead-letters",
+      "n": 18,
+      "session": 2,
+      "title": "A record that can never be processed goes to a dead-letter topic, with the reason",
+      "text": "Dead letters A record that can never be processed goes to a dead-letter topic, with the reason A malformed field, an unknown type, a schema the reader cannot resolve Retrying it for ever blocks its partition: every later record waits Record the partition, the offset and the error with it, then move on",
+      "href": "../slides/day4.html#dead-letters"
+    },
+    {
+      "deck": "day4",
+      "id": "dlq-data",
+      "n": 19,
+      "session": 2,
+      "title": "The dead-letter topic is a copy of data too",
+      "text": "Responsible use The dead-letter topic is a copy of data too Mask or drop personal fields there as at capture, give it a retention, and name who reads it.",
+      "href": "../slides/day4.html#dlq-data"
+    },
+    {
+      "deck": "day4",
+      "id": "replays",
+      "n": 20,
+      "session": 2,
+      "title": "Reprocess by resetting a group's offsets, after making the sink safe to repeat",
+      "text": "Replays Reprocess by resetting a group's offsets, after making the sink safe to repeat A bug fixed in the processor: replay the affected period into a new table or view A new consumer: start from the oldest retained offset Replay is only safe if every effect is idempotent",
+      "href": "../slides/day4.html#replays"
+    },
+    {
+      "deck": "day4",
+      "id": "crash-points",
+      "n": 21,
+      "session": 2,
+      "title": "Three moments in a loader's batch, and what each leaves behind",
+      "text": "Where a kill can land Three moments in a loader's batch, and what each leaves behind Killed Left behind Made harmless by after writing a data file, before its commit an orphan file in no version readers see versions only; vacuum after the table commit, before the offsets a batch that will be read again the writer id and version: the table skips it in the middle of reading nothing written nothing needed",
+      "href": "../slides/day4.html#crash-points"
+    },
+    {
+      "deck": "day4",
+      "id": "run-logs",
+      "n": 22,
+      "session": 2,
+      "title": "Each start and end writes one line: version, rows, lag",
+      "text": "Run logs Each start and end writes one line: version, rows, lag start: table version 0, rows 0, lag 1200 chaos: process killed after 1.5 s start: table version 9, rows 360, lag 840 done: 21 batches, table version 30, rows 1180",
+      "href": "../slides/day4.html#run-logs"
+    },
+    {
+      "deck": "day4",
+      "id": "check-poison",
+      "n": 23,
+      "session": 2,
+      "title": "A record's event time is the word \"unknown\". What should the loader do?",
+      "text": "Checkpoint A record's event time is the word \"unknown\". What should the loader do? The loader appends pickup events to a table in batches per partition. Set it aside on the dead-letter topic with the error, and go on Retry the whole batch until the bad record can finally be written Skip it without trace, so the rest of the batch goes through Stop the loader and wait for the producer team to fix it",
+      "href": "../slides/day4.html#check-poison"
+    },
+    {
+      "deck": "day4",
+      "id": "lab-4-2",
+      "n": 24,
+      "session": 2,
+      "title": "Crash, restart and prove there is no double counting (part 2 of 2)",
+      "text": "Lab 4.2 · 35 min Crash, restart and prove there is no double counting (part 2 of 2) Kill the table loader, restart it, let the producer send records again, and prove with counts, checksums and the run log that the table holds each event once D4_2_kill_and_recover.html Start the lab; read the loader and the run log 4 min Write load_batch() 12 min Kill it with chaos; restart it 7 min Redeliver, run again, read the status 7 min Run the check 5 min ✱ Stretch: Kill it ten times at random moments: does the checksum ever differ?",
+      "href": "../slides/day4.html#lab-4-2"
+    },
+    {
+      "deck": "day4",
+      "id": "s3",
+      "n": 25,
+      "session": 3,
+      "title": "Streams into open table formats",
+      "text": "Session 3 Streams into open table formats Commit a micro-batch to a table so that readers see all of it or none Trade the commit interval against freshness and small files Compact small files without changing what readers see 03",
+      "href": "../slides/day4.html#s3"
+    },
+    {
+      "deck": "day4",
+      "id": "commit-per-batch",
+      "n": 26,
+      "session": 3,
+      "title": "Each micro-batch becomes one table commit: readers see all of it or none",
+      "text": "Streaming into a table Each micro-batch becomes one table commit: readers see all of it or none Write a data file with the batch's rows → Commit a new version that adds the file → Read any version, whole",
+      "href": "../slides/day4.html#commit-per-batch"
+    },
+    {
+      "deck": "day4",
+      "id": "versions",
+      "n": 27,
+      "session": 3,
+      "title": "A reader can ask for the latest version, or for an earlier one",
+      "text": "Versions A reader can ask for the latest version, or for an earlier one Earlier versions make reports reproducible and let you compare before and after a change.",
+      "href": "../slides/day4.html#versions"
+    },
+    {
+      "deck": "day4",
+      "id": "idempotent-append",
+      "n": 28,
+      "session": 3,
+      "title": "A commit can carry a writer id and a version, so a repeated write is skipped",
+      "text": "Idempotent commits A commit can carry a writer id and a version, so a repeated write is skipped The writer commits its batch with (writer id, version) The table skips a write whose version is not newer than the writer's last A batch read again after a crash has the same id and version: skipped",
+      "href": "../slides/day4.html#idempotent-append"
+    },
+    {
+      "deck": "day4",
+      "id": "small-files",
+      "n": 29,
+      "session": 3,
+      "title": "Frequent commits make many small files, and every reader pays for them",
+      "text": "Small files Frequent commits make many small files, and every reader pays for them One file or more per commit: a commit every few seconds is thousands of files a day Each file is opened, listed and planned for every query Metadata grows with every commit too",
+      "href": "../slides/day4.html#small-files"
+    },
+    {
+      "deck": "day4",
+      "id": "compaction",
+      "n": 30,
+      "session": 3,
+      "title": "Compaction rewrites small files into large ones without changing a single row",
+      "text": "Compaction Compaction rewrites small files into large ones without changing a single row What changes The files of the latest version: many small ones removed, a few large ones added, in one commit. What does not The rows readers see, and the earlier versions, which still list the old files.",
+      "href": "../slides/day4.html#compaction"
+    },
+    {
+      "deck": "day4",
+      "id": "expire",
+      "n": 31,
+      "session": 3,
+      "title": "Old versions keep old files until you expire them",
+      "text": "Clean-up Old versions keep old files until you expire them Expiring snapshots, then deleting unreferenced files, frees the space and ends time travel to those versions.",
+      "href": "../slides/day4.html#expire"
+    },
+    {
+      "deck": "day4",
+      "id": "interval-tradeoff",
+      "n": 32,
+      "session": 3,
+      "title": "The commit interval trades freshness against commits and files",
+      "text": "The trade-off The commit interval trades freshness against commits and files Commit every Commits per hour Freshness, median Freshness, p95 10 s 360 4 s 8 s 60 s 60 30 s 56 s 300 s 12 150 s 284 s An even stream of one event every 2 seconds: freshness grows with the interval, files shrink with it.",
+      "href": "../slides/day4.html#interval-tradeoff"
+    },
+    {
+      "deck": "day4",
+      "id": "check-compaction",
+      "n": 33,
+      "session": 3,
+      "title": "What must hold after compacting the pickups table?",
+      "text": "Checkpoint What must hold after compacting the pickups table? The pickups table has 3,000 small files. A compaction commit rewrites them into 6. The old files are deleted by the compaction commit itself The same rows in the latest version; the version before still reads as it was Fewer rows than before, because compaction also removes the repeated events it finds No streaming writer may ever commit to the table again",
+      "href": "../slides/day4.html#check-compaction"
+    },
+    {
+      "deck": "day4",
+      "id": "lab-4-3",
+      "n": 34,
+      "session": 3,
+      "title": "Stream into a table and serve a low-latency view (part 1 of 2)",
+      "text": "Lab 4.3 · 35 min Stream into a table and serve a low-latency view (part 1 of 2) Stream deliveries into the table at three commit intervals, measure freshness and files, compact, and prove the rows and the older version are unchanged D4_3_table_commits.html Start the lab; read the table format 4 min Write micro_batches() 12 min Compare the three intervals 7 min Write compact_and_verify() 7 min Run the check 5 min ✱ Stretch: Vacuum the orphan file of a writer killed before its commit",
+      "href": "../slides/day4.html#lab-4-3"
+    },
+    {
+      "deck": "day4",
+      "id": "s4",
+      "n": 35,
+      "session": 4,
+      "title": "Views, latency budgets and running cost",
+      "text": "Session 4 Views, latency budgets and running cost Maintain a view incrementally and check it against a full recomputation Measure freshness, work per commit and running cost Choose streaming, micro-batch or batch for a request and defend it with numbers 04",
+      "href": "../slides/day4.html#s4"
+    },
+    {
+      "deck": "day4",
+      "id": "incremental-view",
+      "n": 36,
+      "session": 4,
+      "title": "An incrementally maintained view applies each commit's new rows instead of recomputing everything",
+      "text": "Views An incrementally maintained view applies each commit's new rows instead of recomputing everything Incremental Work per commit grows with the commit's rows. The view must be checked against a full recomputation. Full recomputation Work per run grows with the whole table. Simple, and correct by construction.",
+      "href": "../slides/day4.html#incremental-view"
+    },
+    {
+      "deck": "day4",
+      "id": "streaming-sql-view",
+      "n": 37,
+      "session": 4,
+      "title": "Streaming SQL keeps such a view for you, and its state is the view",
+      "text": "In the tools Streaming SQL keeps such a view for you, and its state is the view SELECT merchant_id, COUNT(*) AS pickups FROM pickups GROUP BY merchant_id; Run continuously, the query emits an updated row for a merchant each time its count changes.",
+      "href": "../slides/day4.html#streaming-sql-view"
+    },
+    {
+      "deck": "day4",
+      "id": "latency-budget",
+      "n": 38,
+      "session": 4,
+      "title": "A freshness requirement is a budget, spent along the whole path",
+      "text": "Latency budget A freshness requirement is a budget, spent along the whole path Arrival late events, a few seconds + Commit interval up to one interval + View refresh work per commit + Read the query \"No older than a minute\" must hold at the 95th percentile, after every step has taken its share.",
+      "href": "../slides/day4.html#latency-budget"
+    },
+    {
+      "deck": "day4",
+      "id": "cost-per-day",
+      "n": 39,
+      "session": 4,
+      "title": "Cost per day in core-hours: a stream holds a core; a schedule pays start-up per run",
+      "text": "Running cost Cost per day in core-hours: a stream holds a core; a schedule pays start-up per run Mode Core-hours per day Streaming, always on 24.0 Micro-batch every 15 minutes 0.557 Batch once a night 0.0136 With 3.6 s of work per hour of data, 1.2 s per hour of data for a full run, and 20 s of start-up per run.",
+      "href": "../slides/day4.html#cost-per-day"
+    },
+    {
+      "deck": "day4",
+      "id": "choosing-mode",
+      "n": 40,
+      "session": 4,
+      "title": "Choose the cheapest mode that meets the request's freshness and correctness",
+      "text": "Choosing Choose the cheapest mode that meets the request's freshness and correctness If the reader needs Then seconds to a minute, continuously streaming minutes to an hour, on a rhythm micro-batch on a schedule a final figure after a period closes batch, from a named table version",
+      "href": "../slides/day4.html#choosing-mode"
+    },
+    {
+      "deck": "day4",
+      "id": "capstone-brief",
+      "n": 41,
+      "session": 4,
+      "title": "The parcel lockers: a new source, your pipeline, a live kill in the defence",
+      "text": "The capstone The parcel lockers: a new source, your pipeline, a live kill in the defence Lockers send deposited, collected, expired and door-reopened events, late and repeated Three requests: free compartments live, parcels waiting over an hour per zone, each locker's month A replay-based correctness suite, measurements, a decision record The defence Six minutes of talk; during it the assessor kills a processor and you show and explain the recovery. Then four minutes of questions.",
+      "href": "../slides/day4.html#capstone-brief"
+    },
+    {
+      "deck": "day4",
+      "id": "check-mode",
+      "n": 42,
+      "session": 4,
+      "title": "Which mode for the merchant portal's pickup counts?",
+      "text": "Checkpoint Which mode for the merchant portal's pickup counts? Merchants check their pickups for today a few times a day; a figure up to 20 minutes old is fine. Streaming, so that the count is never more than seconds old Batch once a night, the cheapest mode of all Micro-batch every 15 minutes, with the view refreshed after each run Recompute the count from the table whenever a merchant opens the page",
+      "href": "../slides/day4.html#check-mode"
+    },
+    {
+      "deck": "day4",
+      "id": "lab-4-4",
+      "n": 43,
+      "session": 4,
+      "title": "Stream into a table and serve a low-latency view (part 2 of 2)",
+      "text": "Lab 4.4 · 35 min Stream into a table and serve a low-latency view (part 2 of 2) Keep the dispatch screen's view up to date from each commit, check it against the full SQL, measure the cost of each mode, and write a decision record for three requests D4_4_views_and_cost.html Start the lab; read the three requests 3 min Write apply_increment() 8 min Run; read the timings and the cost 6 min Write decision.md 13 min Run the check 5 min ✱ Stretch: Price R1 again with a 60-second budget: what would you change?",
+      "href": "../slides/day4.html#lab-4-4"
+    },
+    {
+      "deck": "day4",
+      "id": "wrap-up",
+      "n": 44,
+      "session": 4,
+      "title": "What the four days built",
+      "text": "Day 4 What the four days built A log with keys, groups and schemas; changes captured from a database without touching it Counts by event time within a stated tolerance; state that survives crashes A table that holds each event once through any kill; a view, its freshness and its cost Next. The capstone repository, then the capstone day: the supervised check, final preparation, and the defences.",
+      "href": "../slides/day4.html#wrap-up"
+    },
+    {
+      "deck": "capstone",
+      "id": "title",
+      "n": 1,
+      "session": 0,
+      "title": "Capstone: the parcel lockers, defended with a live kill",
+      "text": "SDAIA Academy · Streaming and Change Data Capture Capstone: the parcel lockers, defended with a live kill Capstone: For each participant: six minutes of talk, during which the assessor kills a processor and the participant shows and explains the recovery, then four minutes of questions AI Engineering Track4 teaching days + capstone day6 min talk and demo · 4 min Q&ADEV-DAT-203",
+      "href": "../slides/capstone.html#title"
+    },
+    {
+      "deck": "capstone",
+      "id": "agenda",
+      "n": 2,
+      "session": 0,
+      "title": "How the day runs",
+      "text": "Capstone day How the day runs Opening the rubric and the defence format Supervised check assistant off, on paper: window outputs and failure effects from timelines Final preparation finish the pipeline, run the suite, push Defences six minutes with a live kill, then four of questions Reviews and next steps peer review, the trainer's review, the follow-up task",
+      "href": "../slides/capstone.html#agenda"
+    },
+    {
+      "deck": "capstone",
+      "id": "rubric",
+      "n": 3,
+      "session": 0,
+      "title": "The rubric",
+      "text": "How the capstone is scored · 50% of the course The rubric Correctness suite: replays, crashes at the worst moments 30% Recovery: after the assessor's kill, shown and explained 25% Decision record: C1 to C3 backed by measured numbers 20% Latency and cost: measured, with assumptions 15% Responsible handling: no recipient contact anywhere 10%",
+      "href": "../slides/capstone.html#rubric"
+    },
+    {
+      "deck": "capstone",
+      "id": "format",
+      "n": 4,
+      "session": 0,
+      "title": "Six minutes of talk with a live kill, then four minutes of questions",
+      "text": "The defence Six minutes of talk with a live kill, then four minutes of questions 1 · The pipeline Your design for C1 to C3, and what your suite proves, from its last run. 2 · The kill The assessor kills your loader while it runs. You restart it and show, with counts, checksums and the run log, that nothing was lost or counted twice. 3 · The decision Your choice for each request and the numbers behind it. Then four minutes of questions on your code, including any line an assistant generated: what it does and why it is there.",
+      "href": "../slides/capstone.html#format"
+    },
+    {
+      "deck": "capstone",
+      "id": "supervised-check",
+      "n": 5,
+      "session": 0,
+      "title": "40 minutes, on paper",
+      "text": "Supervised check · assistant off 40 minutes, on paper Predict window outputs and failure effects from event timelines.",
+      "href": "../slides/capstone.html#supervised-check"
+    },
+    {
+      "deck": "capstone",
+      "id": "final-prep",
+      "n": 6,
+      "session": 0,
+      "title": "Final preparation · 150 minutes",
+      "text": "Before the first defence Final preparation · 150 minutes Run your suite on your seed, run chaos and a restart yourself, and push: the repository as it stands at the end of this block is what is marked.",
+      "href": "../slides/capstone.html#final-prep"
+    },
+    {
+      "deck": "capstone",
+      "id": "running-order",
+      "n": 7,
+      "session": 0,
+      "title": "Who defends when",
+      "text": "Running order Who defends when # Participant Seed # Participant Seed 1 9 2 10 3 11 4 12 5 13 6 14 7 15 8 16",
+      "href": "../slides/capstone.html#running-order"
+    },
+    {
+      "deck": "capstone",
+      "id": "now-presenting",
+      "n": 8,
+      "session": 0,
+      "title": "Talk, with the kill",
+      "text": "Now defending Talk, with the kill Questions",
+      "href": "../slides/capstone.html#now-presenting"
+    },
+    {
+      "deck": "capstone",
+      "id": "peer-review",
+      "n": 9,
+      "session": 0,
+      "title": "Run a classmate's pipeline on a fresh clone, and try to break it",
+      "text": "Peer review · 45 minutes Run a classmate's pipeline on a fresh clone, and try to break it Clone the repository of the participant after you in the running order Follow its README unaided: start, load, kill it with chaos at a moment you choose, restart Run its suite; read its decision record against its measurements Write one strength, one question and one suggestion as an issue on their repository",
+      "href": "../slides/capstone.html#peer-review"
+    },
+    {
+      "deck": "capstone",
+      "id": "review",
+      "n": 10,
+      "session": 0,
+      "title": "What the pipelines showed",
+      "text": "Trainer review What the pipelines showed Strongest patterns What several pipelines got right. Common gaps What most pipelines would fix next. One surprise Something nobody expected.",
+      "href": "../slides/capstone.html#review"
+    },
+    {
+      "deck": "capstone",
+      "id": "follow-up",
+      "n": 11,
+      "session": 0,
+      "title": "One new event type, and a pipeline that still holds",
+      "text": "Follow-up task · within two weeks One new event type, and a pipeline that still holds The trainer opens an issue on your repository: the lockers start sending a new event type You register the change compatibly, handle it in the loader and the views, and extend your suite You run the suite and one chaos kill again, and update the decision record if a number moved About an hour; the issue, the commits and out/suite.json are the record",
+      "href": "../slides/capstone.html#follow-up"
+    },
+    {
+      "deck": "capstone",
+      "id": "what-next",
+      "n": 12,
+      "session": 0,
+      "title": "Keep going",
+      "text": "After the course Keep going Your repository stays yours: the suite is the proof; keep it passing Next Academy course: DEV-DAT-204 Data Quality, Contracts and Observability: contracts between producer and consumer teams, and monitoring for the pipelines you now build",
+      "href": "../slides/capstone.html#what-next"
+    },
+    {
+      "deck": "capstone",
+      "id": "thanks",
+      "n": 13,
+      "session": 0,
+      "title": "Thank you",
+      "text": "SDAIA Academy Thank you Streaming and Change Data Capture",
+      "href": "../slides/capstone.html#thanks"
+    }
+  ]
+}

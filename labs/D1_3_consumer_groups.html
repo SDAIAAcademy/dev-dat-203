@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 1.3 · Producers, partitions and consumer groups (part 2 of 3) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D1_3_consumer_groups.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day1.html#lab-1-3">Back to the slides</a></nav></div>
+<span class="tag">Lab 1.3</span>
+<h1>Producers, partitions and consumer groups (part 2 of 3)</h1>
+<p>Three consumer processes share the orders topic; one dies with records it has not committed; the other two take over and per-key order holds</p>
+<div class="meta"><span>35 minutes</span><span>Day 1</span><span>Session 3: Consumer groups</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="1.3">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>Three consumer processes of one group sharing the orders topic; one dies with records it handled and never committed; the two survivors take over all six partitions. Evidence: every record handled at least once, the dead member's records handled again, each order's events in order, and the group's lag at zero.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The topic <code>orders</code>, filled by the kit when the lab starts (6 partitions, keyed by order)</li>
+    <li>AI policy: <b>tutor</b></li>
+    <li>Graded with Labs 1.2 and 1.4: start with your seed, <code>--seed N</code></li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the group and offset calls <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 1.3 --seed N</code></pre>
+    <p>In <code>work.py</code>: <code>Log.assign()</code> shares the partitions among the members; <code>log.committed()</code> and <code>log.commit()</code> read and write the group's offsets. The driver at the bottom starts each member as a process of its own.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write consume_member() <span class="min">13 min</span></h3>
+    <p>Read each assigned partition from the group's committed offset; write one line per record handled; commit every <code>COMMIT_EVERY</code> records and at the end of a partition. The docstring says how a member stops early (phase 1) and how it dies with uncommitted records.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run three members, then two after one dies <span class="min">7 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 1.3</code></pre>
+    <p>Phase 1 runs m1, m2 and m3 in parallel; m3 dies. Phase 2 gives all six partitions to m1 and m2, and they read to the end. Each phase writes its own file per member in <code>out/</code>.</p>
+  </div>
+
+  <div class="step">
+    <h3>Read the per-key order evidence and the lag <span class="min">5 min</span></h3>
+    <p>The summary counts the records, the records handled, those handled twice and the keys seen out of order, and prints the lag per partition. Find the records handled twice in m3's file and in a survivor's.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 1.3</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Make the member commit before it processes: what does the evidence show now?</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Which partitions moved to which survivor in phase 2, and from which offset did each start?</li>
+    <li>Why are the repeats exactly the records m3 handled after its last commit?</li>
+    <li>What would a fourth member do while the group has six partitions? And a seventh?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203: 4,690 records, 4,697 handled, 7 handled twice (m3's uncommitted records), no key out of order, lag 0. The order holds because a key lives in one partition and a partition has one reader at a time; the repeats are at-least-once at work.</p>
+    <p>Traps: committing the offset of the record just handled instead of the next one (one record is handled twice at every restart); reading the whole partition from 0 in phase 2 instead of from the committed offset (the summary then shows far more repeats than the dead member explains). Stretch: committing first turns the 7 repeats into 7 losses.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D1_2_keys_and_partitions.html" rel="prev">← Previous lab</a><a href="D1_4_schemas.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"1.3","title":"Producers, partitions and consumer groups (part 2 of 3)","summary":"Three consumer processes share the orders topic; one dies with records it has not committed; the other two take over and per-key order holds","minutes":35,"day":1,"unit":"Day 1","session":3,"deck":"../slides/day1.html#lab-1-3","prev":"D1_2_keys_and_partitions.html","next":"D1_4_schemas.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

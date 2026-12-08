@@ -1,0 +1,32 @@
+[
+ {
+  "need": "N1: the dispatch screen and a new billing service both need every delivered event; billing is switched on a month later and must start from the oldest retained event",
+  "shape": "",
+  "guarantee": "",
+  "why": ""
+ },
+ {
+  "need": "N2: every courier's end-of-shift summary must be rendered by one of eight identical workers; rendering one twice only wastes a few seconds",
+  "shape": "",
+  "guarantee": "",
+  "why": ""
+ },
+ {
+  "need": "N3: courier zone pings feed the live map every few seconds; a lost ping is replaced by the next one",
+  "shape": "",
+  "guarantee": "",
+  "why": ""
+ },
+ {
+  "need": "N4: each merchant is charged monthly from the delivered events: no delivery may be missed and none charged twice",
+  "shape": "",
+  "guarantee": "",
+  "why": ""
+ },
+ {
+  "need": "N5: proof-of-delivery photos are resized by any free worker; a failed resize is retried until it succeeds",
+  "shape": "",
+  "guarantee": "",
+  "why": ""
+ }
+]

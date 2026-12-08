@@ -1,0 +1,1559 @@
+{
+  "format": "classpulse-bank",
+  "version": 1,
+  "course": {
+    "name": "Streaming and Change Data Capture",
+    "los": [
+      {
+        "code": "LO1",
+        "description": "Distinguish logs from queues and the three delivery guarantees, and state what each costs, given five described integration needs"
+      },
+      {
+        "code": "LO2",
+        "description": "Configure a partitioned log with keys, schemas and consumer groups that preserve per-entity ordering, given order and courier producers"
+      },
+      {
+        "code": "LO3",
+        "description": "Implement log-based change data capture, including deletes and schema changes, given a payments database under synthetic load"
+      },
+      {
+        "code": "LO4",
+        "description": "Implement event-time windows with watermarks and keyed state, and compare them with a batch recomputation, given a replay with late and out-of-order events"
+      },
+      {
+        "code": "LO5",
+        "description": "Build a stream into an open table format that loses and duplicates nothing after a crash, given an injected crash and duplicate redelivery"
+      },
+      {
+        "code": "LO6",
+        "description": "Decide between streaming, micro-batch and batch from latency, cost and correctness evidence, given three business requests and the measured pipeline"
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "check-guarantee-q1",
+      "type": "single",
+      "prompt": "Every refund must reach finance; an audit service starting next quarter must read the year's refunds. A refund recorded twice is wrong.",
+      "options": [
+        "A queue, at least once, with finance dropping refunds it has already recorded",
+        "A log, at most once, so no refund is ever recorded twice",
+        "A log kept for the year, at least once, each refund applied once by its id",
+        "A log kept for the year, at least once, and nothing else"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A later reader needs the past: a log. Nothing may be lost: at least once. The effect must be once: the sink recognises repeats by id.",
+      "misconceptions": [
+        "A queue removes what finance acknowledged, so the audit service starting later would find nothing",
+        "A crash could lose a refund for good, which the need forbids",
+        "",
+        "Repeats are still possible after a crash; without something that recognises them, a refund is recorded twice"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 13
+    },
+    {
+      "id": "check-key-q1",
+      "type": "single",
+      "prompt": "Each merchant's statement events (opened, line added, line corrected, closed) must be read in order by parallel consumers. There are 24 merchants of similar size and six partitions.",
+      "options": [
+        "The merchant id",
+        "The statement line id",
+        "The merchant's zone",
+        "No key, for the best balance"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The entity whose events must stay in order is the merchant; 24 similar keys also spread well over six partitions.",
+      "misconceptions": [
+        "",
+        "Spreads perfectly but puts a merchant's lines in different partitions, so a correction can be read before its line",
+        "Keeps order but puts every merchant of one zone on one partition: few keys, hot partitions",
+        "No key spreads records for balance and gives no order between them at all"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 23
+    },
+    {
+      "id": "check-commit-q1",
+      "type": "single",
+      "prompt": "A billing member commits every 50 records, after handling them. It handles records 200 to 237 of its partition, then its process is killed. Another member takes over the partition.",
+      "options": [
+        "Records 200 to 237 are lost, because the member that handled them is gone and nobody reads them again",
+        "The new member starts at record 238",
+        "The new member starts the partition again from offset 0",
+        "The new member starts at record 200, and records 200 to 237 are handled twice"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The last commit said \"next is 200\". Handled-but-uncommitted records are read again: at least once, with up to one batch of repeats.",
+      "misconceptions": [
+        "Nothing past the last commit is skipped: the new reader starts from the committed offset",
+        "The new member does not know what was handled, only what was committed",
+        "The group keeps committed offsets; it does not restart a partition from its beginning",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 32
+    },
+    {
+      "id": "check-compat-q1",
+      "type": "single",
+      "prompt": "The merchant event schema has fields merchant_id, zone and category. Which new version passes a BACKWARD check against it?",
+      "options": [
+        "Add opened_on, with no default",
+        "Add payout_day, with the default 1",
+        "Rename zone to zone_code",
+        "Change zone from a string to an integer"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A new reader reading an old record fills payout_day with its default. Every other change leaves the new reader without a value it needs.",
+      "misconceptions": [
+        "A field without a default cannot be filled when the new reader reads an old record, so the check fails",
+        "",
+        "A rename is a removal and an addition; the new field has no value in old records",
+        "Changing a string to an integer cannot be resolved for old records"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 41
+    },
+    {
+      "id": "review-day1-q1",
+      "type": "single",
+      "prompt": "Two members of a group read a topic of merchant events keyed by merchant id. Which evidence shows that per-key order held?",
+      "options": [
+        "Every member's output is sorted by event time across all merchants, so no event is out of place",
+        "Both members together handled as many records as the topic holds",
+        "Each merchant's offsets appear in increasing order, whichever member read them",
+        "The group's lag is zero on every partition at the end"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Order is promised per key, inside its partition; the evidence is each key's offsets in order, across member files and phases.",
+      "misconceptions": [
+        "Global order across partitions is not promised and not needed",
+        "Counts say nothing about order; a reordered stream has the same counts",
+        "",
+        "Lag at zero means the group caught up, not that it kept order"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 3
+    },
+    {
+      "id": "check-polling-q1",
+      "type": "single",
+      "prompt": "A poller runs every 30 seconds on updated_at. Within one interval, contract K goes from draft to active to suspended, and contract J is deleted.",
+      "options": [
+        "K active, then K suspended, and J deleted",
+        "K suspended only; nothing about J",
+        "K suspended, and J deleted",
+        "Nothing at all, since the poller missed the interval's changes"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A query sees the rows as they are now: one state per row, and no row for a delete.",
+      "misconceptions": [
+        "The poller sees only the state at query time: active was overwritten before it looked",
+        "",
+        "A deleted row returns no row, so the poller cannot report the delete",
+        "K's updated_at changed, so the query does return K in its latest state"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 14
+    },
+    {
+      "id": "check-snapshot-q1",
+      "type": "single",
+      "prompt": "A connector snapshots the contracts table from position 900 to 950 while writes continue, then notes the position 950 and streams after it.",
+      "options": [
+        "Nothing: the snapshot read every row",
+        "The changes after position 950, because the stream starts too late to see them",
+        "Only the deletes made during the snapshot",
+        "Changes made between 900 and 950 to rows whose page was already read"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Those changes are neither in the snapshot (their page was read before) nor in the stream (it starts after 950).",
+      "misconceptions": [
+        "The snapshot reads each row once; a page read before a change shows the old state",
+        "Changes after 950 are streamed; the gap is before it",
+        "Deletes during the snapshot are lost too, but so are updates and inserts to pages already read",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 23
+    },
+    {
+      "id": "check-erasure-q1",
+      "type": "single",
+      "prompt": "Merchant contact names and phones change; finance needs to match merchants across systems for 30 days.",
+      "options": [
+        "Publish the raw values and let each consumer mask them",
+        "A plain hash of the phone, kept on a compacted topic forever",
+        "A keyed hash at capture, the name dropped, compacted, nothing kept past 30 days",
+        "Drop the phone and the name entirely, and keep every other field of the table for a year"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Matching needs equal values to stay equal (keyed hash); nobody needs the name (drop it); the purpose sets the period (30 days).",
+      "misconceptions": [
+        "The raw values reach the log, every replica and every backup before any consumer can mask them",
+        "A plain hash of a phone number is reversed by hashing every possible number",
+        "",
+        "Dropping both fields leaves finance nothing to match on, so the purpose fails"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 33
+    },
+    {
+      "id": "check-outbox-q1",
+      "type": "single",
+      "prompt": "Merchant sign-ups use an outbox; the relay publishes each row, then deletes it, and sometimes crashes in between.",
+      "options": [
+        "No sign-up without its event, and possibly an event twice",
+        "Every event exactly once, with nothing lost",
+        "An event can be lost when the database commit fails after the relay has already published",
+        "An event for a sign-up that was rolled back"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "One transaction makes the row and its event inseparable; the relay's crash window makes delivery at least once.",
+      "misconceptions": [
+        "",
+        "The relay can publish a row and die before deleting it, so repeats remain possible",
+        "The row and the event are written in one transaction: neither exists without the other",
+        "A rolled-back transaction leaves no outbox row, so no event is published for it"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 42
+    },
+    {
+      "id": "review-day2-q1",
+      "type": "single",
+      "prompt": "The merchant contacts topic is compacted. Contract J is deleted in the source.",
+      "options": [
+        "So that consumers know they must remove the row from their own replica of the table",
+        "So that compaction can drop every record of J, and later the tombstone itself",
+        "So that retention can remove J's records once the period is over",
+        "So that a replay of the topic recreates J and then removes it again"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Compaction keeps the latest record of each key; only an empty value as the latest record lets it forget the key altogether.",
+      "misconceptions": [
+        "The delete event itself tells consumers to remove the row; the tombstone is for the log",
+        "",
+        "Retention by time removes old records whether or not a tombstone exists",
+        "A replay applies the delete event; it skips tombstones"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 3
+    },
+    {
+      "id": "check-windows-q1",
+      "type": "single",
+      "prompt": "Ten-minute windows from 0. Event h happened at 595 and arrived at 760. A copy of event a (event time 520) arrives at 700.",
+      "options": [
+        "h in 600 to 1,200 by event time; the copy counted again",
+        "h in 0 to 600 by event time; the copy counted again",
+        "h in 0 to 600 by event time, 600 to 1,200 by arrival; copy ignored",
+        "h in 0 to 600 by event time and by arrival; the copy ignored as a repeat"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "595 is in 0 to 600; 760 is in 600 to 1,200. A repeat with the same event id is the same delivery, so the event-time count ignores it.",
+      "misconceptions": [
+        "By event time a window is chosen by when the event happened, not when it arrived",
+        "The copy has the same event id; counting it again double counts a delivery",
+        "",
+        "Arrival at 760 puts h in 600 to 1,200 by arrival time; only event time puts it in 0 to 600"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 13
+    },
+    {
+      "id": "check-watermark-q1",
+      "type": "single",
+      "prompt": "Bound 30 s, allowed lateness 60 s, ten-minute windows.",
+      "options": [
+        "It emits when an event with time 1,200 arrives; it can change until one with 1,260 arrives",
+        "It emits when an event with time 1,230 arrives; it can change until one with 1,290 arrives",
+        "It emits when an event with time 1,290 arrives, only once, and it never changes after that point",
+        "It emits when an event with time 1,170 arrives; it can change until one with 1,230 arrives"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The watermark is the largest time minus 30: it reaches 1,200 at 1,230, and 1,260 (end plus lateness) at 1,290.",
+      "misconceptions": [
+        "The window emits when the watermark, not the largest event time, passes its end",
+        "",
+        "Lateness extends the time for updates; it does not delay the first result",
+        "The watermark is the largest time minus the bound, so it reaches 1,200 when 1,230 is seen"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 23
+    },
+    {
+      "id": "check-checkpoint-q1",
+      "type": "single",
+      "prompt": "A job counting pickups per merchant saves its state at record 4,000, then its position in a second file. It crashes after the first write and before the second; the last saved position is 3,000.",
+      "options": [
+        "Every pickup exactly once, because the state was saved first",
+        "Records 3,000 to 3,999 lost from the counts",
+        "Records 3,000 to 3,999 counted twice",
+        "Every pickup from record 0 counted twice"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The state includes them; the old position makes the job read and apply them again.",
+      "misconceptions": [
+        "The restored state already holds records 3,000 to 3,999, and they are read again",
+        "Records 3,000 to 3,999 are read again, not skipped",
+        "",
+        "The job restores both files and goes on; nothing makes it start from zero"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 33
+    },
+    {
+      "id": "check-join-q1",
+      "type": "single",
+      "prompt": "M-011's rate was 8% from 0, 7% from 1,800 and 9% from 3,000. The statement runs at the end of the month and must charge each order the rate in force when it was placed.",
+      "options": [
+        "9% on every order, the rate the table holds when the statement runs",
+        "8% on every order, since that was M-011's rate when it signed up",
+        "The time-weighted average of the three rates over the month",
+        "8% before 1,800, 7% from 1,800, 9% from 3,000, per order"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "\"The rate in force when it was placed\" is an as-of question: each order's time picks its version.",
+      "misconceptions": [
+        "That is the latest rate, true now, not when the orders were placed",
+        "The first rate applies only to orders before 1,800",
+        "An average is not the rate in force for any single order",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 43
+    },
+    {
+      "id": "review-day3-q1",
+      "type": "single",
+      "prompt": "A windowed count of pickups per merchant runs with a watermark, allowed lateness and a side output. The batch recomputation runs the next morning.",
+      "options": [
+        "Every pickup event received, repeats included",
+        "Only the events that arrived before the watermark passed their window's end",
+        "Every distinct pickup: window figures plus side output equal the batch",
+        "Most pickups; the side output holds errors to be thrown away"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Each distinct event is either in its window's figure or in the side output, never both and never neither.",
+      "misconceptions": [
+        "Repeats are dropped by event id before counting, so they are in neither",
+        "Late events within the lateness update their window; only those after it go to the side output",
+        "",
+        "The side output is what makes the stream reconcile; it is not an error log to discard"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 3
+    },
+    {
+      "id": "check-sink-q1",
+      "type": "single",
+      "prompt": "A processor counts pickups per merchant from a topic with producer repeats, and can crash anywhere.",
+      "options": [
+        "Increment the counts, then commit the log offsets after each batch",
+        "Counts and offsets in one transaction, without recording event ids",
+        "Counts in one transaction, then the event ids appended to a file of seen ids",
+        "Event ids, counts and offsets all in one transaction"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Event ids stop the producer's repeats; one transaction with the offsets stops a crash from applying half a batch or a batch twice.",
+      "misconceptions": [
+        "The crash between the increment and the commit repeats the batch, which is counted again",
+        "Repeats from the producer have offsets of their own, so they are counted again",
+        "A crash after the counts and before the id file leaves counted events unrecorded, so the restart counts them again",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 13
+    },
+    {
+      "id": "check-poison-q1",
+      "type": "single",
+      "prompt": "The loader appends pickup events to a table in batches per partition.",
+      "options": [
+        "Set it aside on the dead-letter topic with the error, and go on",
+        "Retry the whole batch until the bad record can finally be written",
+        "Skip it without trace, so the rest of the batch goes through",
+        "Stop the loader and wait for the producer team to fix it"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A permanent error is set aside with what is needed to investigate it; the partition keeps moving.",
+      "misconceptions": [
+        "",
+        "The record will fail the same way every time, and every later record of its partition waits",
+        "Nobody would ever know the pickup existed or why it is missing from the figures",
+        "One bad record would then stop the whole pipeline until someone intervenes"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 23
+    },
+    {
+      "id": "check-compaction-q1",
+      "type": "single",
+      "prompt": "The pickups table has 3,000 small files. A compaction commit rewrites them into 6.",
+      "options": [
+        "The old files are deleted by the compaction commit itself",
+        "The same rows in the latest version; the version before still reads as it was",
+        "Fewer rows than before, because compaction also removes the repeated events it finds",
+        "No streaming writer may ever commit to the table again"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Compaction changes files, not rows; the old version's files stay until snapshots are expired.",
+      "misconceptions": [
+        "Earlier versions still list the old files until they are expired, so those files stay",
+        "",
+        "Compaction rewrites files; it must not drop or merge rows, repeats included",
+        "Compaction makes its own commit; nothing about it requires the writers to stop for good"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 33
+    },
+    {
+      "id": "check-mode-q1",
+      "type": "single",
+      "prompt": "Merchants check their pickups for today a few times a day; a figure up to 20 minutes old is fine.",
+      "options": [
+        "Streaming, so that the count is never more than seconds old",
+        "Batch once a night, the cheapest mode of all",
+        "Micro-batch every 15 minutes, with the view refreshed after each run",
+        "Recompute the count from the table whenever a merchant opens the page"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Fifteen minutes plus a run's duration stays inside the 20-minute budget, at a small fraction of a streaming core.",
+      "misconceptions": [
+        "A core held all day buys seconds of freshness nobody asked for",
+        "A nightly figure is a day old when merchants look, far beyond 20 minutes",
+        "",
+        "Recomputing at every page view makes the cost depend on traffic and the latency on table size"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000,
+      "slide": 42
+    },
+    {
+      "id": "d1-map-pings",
+      "type": "single",
+      "prompt": "Courier map pings arrive every few seconds; a lost ping is replaced by the next one, and the map shows only the newest position. Which guarantee fits?",
+      "options": [
+        "At most once: a lost ping costs nothing",
+        "At least once, so that no ping is ever lost on the way to the map",
+        "Exactly-once effect, with each ping recorded in a table of applied ids",
+        "At least once with retries, because a log should never lose a record"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A lost ping is harmless and the next one supersedes it, so the cheapest guarantee is the right one.",
+      "misconceptions": [
+        "",
+        "Pays for retries and repeats to protect data that has no value once a newer ping arrives",
+        "Builds the most expensive guarantee for an effect nobody needs exactly",
+        "Treats the shape of the stream as if it dictated the guarantee"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d1-commit-after",
+      "type": "single",
+      "prompt": "A contract-status consumer handles each record and only then commits its offset. It is killed after handling a record and before committing. What happens after it restarts?",
+      "options": [
+        "The record is lost, because the consumer that handled it is gone",
+        "The record is handled again: the consumer gets at least once",
+        "The record is skipped, because handling it moved the offset forward",
+        "Nothing changes, because commits and handling are one atomic step"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The committed offset still points at the record, so the restart reads and handles it again.",
+      "misconceptions": [
+        "Confuses this order of steps with commit-first, which is the order that loses records",
+        "",
+        "Assumes handling moves the offset; only the commit does",
+        "Assumes a transaction that the two separate steps do not have"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d1-later-reader",
+      "type": "single",
+      "prompt": "Merchant sign-up events go to the welcome-mail sender today. Next quarter a risk team will need every sign-up since January. Which shape should carry them?",
+      "options": [
+        "A queue, because the mail sender is the only reader for now",
+        "A queue, with a copy of each message written to a file for later",
+        "A log kept long enough for the risk team to read from January",
+        "Either shape, because both delete a message once it is read"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A later reader needs the past, which a log keeps and a queue removes once a message is acknowledged.",
+      "misconceptions": [
+        "Designs for today's reader only; the queue removes what the risk team will need",
+        "Rebuilds a log by hand, with none of its positions or replay",
+        "",
+        "A log does not delete messages when they are read"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d1-exactly-once-claim",
+      "type": "single",
+      "prompt": "A tool promises 'exactly-once' processing. The merchant statement must never charge a pickup twice. What do you still check?",
+      "options": [
+        "Nothing: the promise covers every system the results are written to",
+        "That the producer never retries a send after a timeout",
+        "That the log keeps its records for at least a month",
+        "That the sink recognises repeats or commits with its position"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO1"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Exactly once is an effect at the sink; a write outside the tool's transaction can still repeat.",
+      "misconceptions": [
+        "Assumes the guarantee reaches beyond the tool into the database it writes to",
+        "Producer retries are normal; the effect must be exact in spite of them",
+        "Retention decides how far back one can read, not whether a charge repeats",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d1-key-pings",
+      "type": "single",
+      "prompt": "Each courier's location updates must be read in order by the parallel consumers of the live map. Which key do you give them?",
+      "options": [
+        "The courier id",
+        "The zone the courier is in at the time of the update",
+        "A random value for each update, for the best balance",
+        "The update's own id, so that every record is unique"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The courier is the entity whose updates must stay in order, and couriers are many and similar in size.",
+      "misconceptions": [
+        "",
+        "A courier changes zone, so its updates would move between partitions and lose their order",
+        "No order would hold between a courier's updates",
+        "A unique key per record spreads records evenly and keeps no entity's order"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d1-idle-members",
+      "type": "single",
+      "prompt": "A consumer group reads a topic of four partitions. The team starts six members to go faster. What happens?",
+      "options": [
+        "All six share the work, each reading two thirds of a partition",
+        "Two members get no partition and wait, ready to take over",
+        "The topic is split into six partitions automatically",
+        "The group refuses to start until there are exactly four members"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A partition has one reader per group, so members beyond the partition count stay idle.",
+      "misconceptions": [
+        "A partition cannot be split between members of one group",
+        "",
+        "Partitions are added only by changing the topic, which also moves keys",
+        "Groups accept any number of members; the extra ones wait"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d1-forward-order",
+      "type": "single",
+      "prompt": "The merchant event subject is set to FORWARD compatibility and a new version adds a field with a default. Which side is upgraded first?",
+      "options": [
+        "The consumers, because they must understand the new field before it arrives",
+        "Both at once, in one coordinated release across every team that reads or writes the subject",
+        "The producers: old consumers ignore the new field",
+        "Neither: FORWARD forbids adding fields"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "FORWARD means data written with the new schema is readable with the previous one, so producers go first.",
+      "misconceptions": [
+        "That is the order for BACKWARD, where the new schema must read old data",
+        "Only needed when the change is compatible in neither direction",
+        "",
+        "Adding a field is a compatible change in both directions when it has a default"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d1-no-default",
+      "type": "single",
+      "prompt": "Under BACKWARD compatibility, a team registers a new version of the pickup event that adds a required field picked_up_by with no default. What does the registry do?",
+      "options": [
+        "Accepts it, because adding a field never breaks a reader",
+        "Accepts it, and fills the field with an empty string in old records",
+        "Accepts it with a warning, and refuses it only under FULL compatibility",
+        "Refuses it: old records have no value for the field"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO2"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "BACKWARD requires the new schema to read old data, and a field without a default has no value in old records.",
+      "misconceptions": [
+        "Holds only for fields with defaults, or under FORWARD",
+        "Avro fills missing fields only from the reader's declared default",
+        "BACKWARD already fails; FULL would only add the other direction",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d2-poll-delete",
+      "type": "single",
+      "prompt": "A merchant contract is deleted in the source database. A poller on updated_at runs every 10 seconds. What does the poller's replica show afterwards?",
+      "options": [
+        "The contract, still there: a deleted row returns nothing to the query",
+        "Nothing about the contract, since the poller removes rows it no longer sees",
+        "The contract marked as deleted at the next poll",
+        "The contract removed, but only if it was deleted within 10 seconds"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A query sees rows that exist; a deleted row is simply absent, so the replica keeps it.",
+      "misconceptions": [
+        "",
+        "A poller that only asks what changed cannot tell an absent row from an unchanged one",
+        "Only a soft-delete column, which changes the application, would make it visible",
+        "No interval makes a delete visible to a query on updated_at"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d2-snapshot-position",
+      "type": "single",
+      "prompt": "A new connector snapshots the merchant contracts table while it is being written. Where must it note the log position?",
+      "options": [
+        "After the snapshot, so that it never sees a change twice",
+        "Before the snapshot, so changes made during it are streamed",
+        "Anywhere: the snapshot and the log always agree",
+        "At the start of the log, so that every change since creation is replayed"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Changes made during the snapshot are then streamed again; an overlap of upserts is harmless and a gap is not.",
+      "misconceptions": [
+        "Avoids an overlap that is harmless and creates a gap that loses changes",
+        "",
+        "The snapshot reads rows over time, so it can miss changes to pages already read",
+        "The database has recycled its old log; that is why a snapshot is needed"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d2-keyed-hash",
+      "type": "single",
+      "prompt": "Finance must match merchants across systems by phone number, without the number in the change stream. What do you publish at capture?",
+      "options": [
+        "The number itself, on a topic only finance can read",
+        "A plain SHA-256 of the number, which nobody can reverse to the original value",
+        "A keyed hash (HMAC), with the key kept outside the code",
+        "The last four digits of the number"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Equal numbers give equal keyed hashes, so matching works, and nobody without the key can reverse them.",
+      "misconceptions": [
+        "The raw value still reaches the log, its backups and every replay",
+        "Every possible phone number can be hashed and looked up, so a plain hash is reversible",
+        "",
+        "Four digits collide across merchants and still disclose part of the number"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d2-outbox-repeat",
+      "type": "single",
+      "prompt": "A relay publishes each outbox row and then deletes it. It crashes after publishing a row and before deleting it. What do consumers see?",
+      "options": [
+        "The event lost, because the relay died",
+        "An event for an order that was never saved",
+        "Nothing unusual: the outbox makes delivery exactly once",
+        "The same event twice, with the same outbox id"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO3"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The row is still in the outbox after the crash, so the relay publishes it again; the id lets consumers drop the repeat.",
+      "misconceptions": [
+        "The row stays in the outbox until it is deleted, so it is published again",
+        "The order and its row were committed together, so the order exists",
+        "The relay's crash window makes delivery at least once",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d3-watermark-fires",
+      "type": "single",
+      "prompt": "Ten-minute windows of pickups per merchant, a bound of 45 seconds. The largest event time seen so far is 1,230 seconds. Which windows have emitted?",
+      "options": [
+        "Both 0 to 600 and 600 to 1,200, because 1,230 is past both ends",
+        "None yet, because a window waits for its allowed lateness first",
+        "Only 0 to 600: the watermark is 1,185, before 1,200",
+        "Only 600 to 1,200, the window that holds the newest event"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The watermark is 1,230 minus 45, so 1,185: 0 to 600 has passed it, 600 to 1,200 ends after it.",
+      "misconceptions": [
+        "Compares the window's end with the largest event time instead of the watermark",
+        "Lateness delays closing, not the first result",
+        "",
+        "A window emits when the watermark passes its end, not when it receives the newest event"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d3-side-output",
+      "type": "single",
+      "prompt": "A pickup event arrives after its window closed: the watermark has passed the window's end plus the allowed lateness. What does a well-built job do with it?",
+      "options": [
+        "Sends it to the side output, for reconciliation",
+        "Reopens the window and emits a corrected figure for it",
+        "Drops it, since a closed window cannot change",
+        "Counts it in the window that is open now"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Past the lateness the window's state is gone; the side output keeps the event for reconciliation.",
+      "misconceptions": [
+        "",
+        "The window's state was dropped when it closed; reopening it is what lateness was for",
+        "Dropping it silently breaks the reconciliation with the batch",
+        "That puts an event in a window it does not belong to, as processing time would"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d3-checkpoint-pair",
+      "type": "single",
+      "prompt": "A job keeps per-merchant counts as state. What must a checkpoint hold so that a restore neither loses nor double counts?",
+      "options": [
+        "The state only; the log's group offsets say where to resume",
+        "The state and the read positions, saved together",
+        "The read positions only; the state can be rebuilt from the windows",
+        "The output already written, so it can be compared after the restore"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Restoring state with the positions it was taken at makes the replayed records apply to the state as it was then.",
+      "misconceptions": [
+        "Group offsets move independently of the state, so a crash between them double counts or loses",
+        "",
+        "Without state the job would need to replay from the very beginning",
+        "Output says what was emitted, not where to resume or what the state was"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d3-as-of",
+      "type": "single",
+      "prompt": "Each pickup must be tagged with the merchant's contract status at the moment of the pickup. The contracts table changes during the day. Which join?",
+      "options": [
+        "The latest status, looked up when the job runs",
+        "The status at the start of the day, for every pickup",
+        "The most frequent status of the day",
+        "The last status at or before the pickup"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO4"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The question is about the status at the event's time, which only an as-of join answers.",
+      "misconceptions": [
+        "The latest status answers what the contract is now, not what it was at the pickup",
+        "Ignores changes made during the day before the pickup",
+        "No pickup happened under 'the most frequent' status as such",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d4-transaction",
+      "type": "single",
+      "prompt": "A processor writes pickups per merchant to a database and commits its log offsets afterwards. It can crash between the two. What makes the counts exact?",
+      "options": [
+        "Committing the offsets before writing the counts",
+        "Counts, counted ids and positions in one transaction",
+        "Committing the offsets after every single record",
+        "Running two copies of the processor and keeping the larger count"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "In one transaction a batch is applied with its position or not at all, and the ids drop producer repeats.",
+      "misconceptions": [
+        "Turns repeats into losses: a crash after the commit skips the batch",
+        "",
+        "Narrows the window of repeats without closing it",
+        "Two copies double the problem; neither count is exact"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d4-batch-version",
+      "type": "single",
+      "prompt": "A loader appends micro-batches to a table with a writer id and a version, and the table skips a version it has seen. The version is a counter kept in memory, reset to 0 when the loader starts. What goes wrong after a crash?",
+      "options": [
+        "Nothing: a crash cannot change a version already committed",
+        "The table refuses every write until the counter is reset by hand",
+        "New batches reuse seen versions and are skipped",
+        "Batches are written twice, because the table ignores versions after a crash"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A batch's identity must be the same however often it is read, and grow for new ones; a counter in memory does neither.",
+      "misconceptions": [
+        "The committed versions are fine; the new ones are the problem",
+        "The table skips old versions, it does not refuse the writer",
+        "",
+        "The table keeps skipping; that is what loses the new batches"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d4-dead-letter",
+      "type": "single",
+      "prompt": "A pickup record has a merchant id that the schema cannot read. Retrying it fails every time. What should the loader do?",
+      "options": [
+        "Retry it until it succeeds, so nothing is lost",
+        "Skip it and say nothing, so the partition keeps moving",
+        "Stop the whole loader until the producer fixes the record",
+        "Set it aside on a dead-letter topic with the error"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "A permanent error is set aside with what is needed to investigate it, and the partition keeps moving.",
+      "misconceptions": [
+        "A permanent error never succeeds, and every later record of the partition waits",
+        "Loses the record with no trace of why the figures are short",
+        "One bad record would block the whole pipeline",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d4-compaction",
+      "type": "single",
+      "prompt": "A streaming table of pickups has thousands of small files. After compaction into a few large files, what must still be true?",
+      "options": [
+        "The same rows; earlier versions still read as before",
+        "The latest version holds fewer rows, because repeats were merged",
+        "Earlier versions can no longer be read, because their files were rewritten",
+        "The streaming writer must be restarted with a new writer id"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO5"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Compaction changes which files hold the rows, not the rows; old versions keep their files until expired.",
+      "misconceptions": [
+        "",
+        "Compaction must not change rows, repeats included",
+        "The old files stay until snapshots are expired and unreferenced files deleted",
+        "Compaction is a commit of its own; the writer's identity is unchanged"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d4-statement-mode",
+      "type": "single",
+      "prompt": "Each merchant's monthly statement is read once, after the month closes, and must be reproducible if a merchant questions it. Which mode?",
+      "options": [
+        "Streaming, so the statement is ready the moment the month ends",
+        "Batch after the month closes, from a named table version",
+        "Micro-batch every 15 minutes, so the statement is always nearly ready",
+        "A view kept up to date by every commit, read when the month ends"
+      ],
+      "key": {
+        "indices": [
+          1
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Nobody reads it earlier, so freshness buys nothing; a named version makes it reproducible.",
+      "misconceptions": [
+        "Holds a core all month for a figure read once",
+        "",
+        "Pays for thousands of runs to produce one figure",
+        "A live view is not tied to a version, so the statement cannot be reproduced"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d4-budget",
+      "type": "single",
+      "prompt": "The merchant portal must show pickups no older than 60 seconds at the 95th percentile. A micro-batch every 60 seconds gives a freshness of 56 seconds at p95 on an even stream, and refreshing the view takes 6 seconds. Does it meet the budget?",
+      "options": [
+        "Yes: the interval of 60 seconds is exactly equal to the budget",
+        "Yes: 56 seconds is under 60",
+        "No: 56 plus 6 is over 60",
+        "No: micro-batches can never meet a budget under a minute"
+      ],
+      "key": {
+        "indices": [
+          2
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "The budget is spent along the whole path: commit freshness plus the view refresh exceeds 60 seconds.",
+      "misconceptions": [
+        "Ignores everything after the commit, and the arrival delays before it",
+        "Counts the commit's share and forgets the view's",
+        "",
+        "A shorter interval meets it; the mode is not the problem"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d4-hourly",
+      "type": "single",
+      "prompt": "The head of operations checks the rate of cancelled pickups per zone every hour during the peak. Which mode is the cheapest that meets the need?",
+      "options": [
+        "Streaming, with the view refreshed on every commit",
+        "Batch once a night, the cheapest of all",
+        "A full recomputation whenever someone opens the report",
+        "Micro-batch every 15 minutes"
+      ],
+      "key": {
+        "indices": [
+          3
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "An hourly reader is served by a schedule well inside an hour, at a small fraction of an always-on process.",
+      "misconceptions": [
+        "Holds a core all day for freshness nobody reads",
+        "A nightly figure is many hours old at the peak",
+        "Cost and latency then depend on traffic and table size",
+        ""
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    },
+    {
+      "id": "d4-approval",
+      "type": "single",
+      "prompt": "The data engineer who built the pickup pipeline proposes streaming for the merchant portal. Who should approve the choice and its cost?",
+      "options": [
+        "The owner of the merchant portal",
+        "The same data engineer, who knows the pipeline best",
+        "Whoever is on call that week, since they will run it at night",
+        "Nobody: a measured choice needs no approval"
+      ],
+      "key": {
+        "indices": [
+          0
+        ]
+      },
+      "lo": [
+        "LO6"
+      ],
+      "weight": 1,
+      "scored": true,
+      "timer": 30,
+      "displayMode": "full",
+      "explanation": "Segregation of duties: the engineer proposes with the numbers, the owner of the need and the budget approves.",
+      "misconceptions": [
+        "",
+        "Proposing and approving one's own change removes the check",
+        "On-call duty is not ownership of the need or the budget",
+        "Numbers inform a decision; someone accountable still makes it"
+      ],
+      "liveContext": false,
+      "basis": "best",
+      "confidence": true,
+      "createdAt": 1796747628000,
+      "updatedAt": 1796747628000
+    }
+  ]
+}

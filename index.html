@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="page" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming and Change Data Capture · SDAIA Academy</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<meta name="description" content="Build an event pipeline that keeps each order's events in order, captures a database's changes, counts late events correctly, survives crashes without double counting and serves fresh views at a known cost">
+<link rel="icon" href="_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="index.md">
+<link rel="describedby" href="llms.txt">
+<link rel="stylesheet" href="_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo" id="logo"></div><nav><a href="slides/day1.html">Slides</a><a href="practice.html">Practice</a><a href="index.md" type="text/markdown">Markdown</a></nav></div>
+<div class="kicker">AI Engineering Track · SDAIA Academy · DEV-DAT-203</div>
+<h1>Streaming and Change Data Capture<span class="sub ar" lang="ar" dir="rtl">المعالجة التدفقية والتقاط تغيرات البيانات</span></h1>
+<p>Build an event pipeline that keeps each order's events in order, captures a database's changes, counts late events correctly, survives crashes without double counting and serves fresh views at a known cost</p>
+<div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>30 hours</span><span>Level 200</span></div>
+</div>
+</header>
+<main class="wrap">
+<h2>About the course</h2>
+<p>Participants build the event backbone of a fictional delivery company. They publish order and courier events to a partitioned log, capture changes from the payments database without touching its code, and process both streams with event-time windows, watermarks and keyed state. They make the pipeline survive crashes and duplicate deliveries without double counting, write results into an open table format and serve a low-latency view in streaming SQL. Generators replay synthetic events, some late, out of order or duplicated.</p>
+<p><b>Who it is for:</b> Practitioners. Software, data and analytics engineers, BI developers and data modellers who move data from source systems to the people, models and agents that use it.</p>
+<p><b>Format:</b> Intensive: 4 teaching days and a capstone day, with guided pre-work and a tracked follow-up task</p>
+<h2>The case study</h2>
+<div class="note info"><b>The same-day delivery company.</b> A courier company in one unnamed city that collects parcels and documents from shops and offices and delivers them the same day, in zones Z01 to Z12. Every lab replays its synthetic events, generated from a seed: orders, courier shifts and deliveries, some late, out of order or sent twice; a payments database under load; and, in the capstone, a new source, its parcel lockers. Merchants, couriers, customers and lockers are codes, and people are roles.</div>
+<h2>The course</h2>
+<div class="day">
+<div class="day-head c-teal"><div><div class="t">Day 1 · 4 sessions · 4 labs</div><h3>Logs, queues and events</h3></div><a class="btn" href="slides/day1.html">Open the slides</a></div>
+<div class="scroll"><table>
+<tr><th>Session</th><th>Topic</th><th>Lab</th></tr>
+<tr><td>1</td><td><b>Logs, queues and delivery guarantees</b><br>A queue forgets what it delivered; a log keeps it for every reader. Three guarantees, and what each costs<ul><li>Tell a queue from a log by what happens to a message after it is read</li><li>Say which delivery guarantee a consumer gets from the order of its two steps, process and commit</li><li>Choose a stream type and a guarantee for an integration need, and name its cost</li></ul></td><td><a href="labs/D1_1_queue_and_log.html">Lab 1.1 · Addition: one stream as a queue and as a log</a> <span class="muted">(30 min)</span></td></tr>
+<tr><td>2</td><td><b>Partitions, keys and offsets</b><br>The partition is the unit of order and of parallel work; the key decides which partition an event joins<ul><li>Pick a key that keeps each entity's events in order</li><li>Read a partition's offsets and say what retention removes</li><li>Spot a hot partition from the record counts</li></ul></td><td><a href="labs/D1_2_keys_and_partitions.html">Lab 1.2 · Producers, partitions and consumer groups (part 1 of 3)</a> <span class="muted">(35 min)</span></td></tr>
+<tr><td>3</td><td><b>Consumer groups</b><br>A group shares the partitions among its members; committed offsets decide what a crash repeats<ul><li>Explain how a group shares partitions and what a rebalance moves</li><li>Commit offsets so that a member's crash repeats records rather than losing them</li><li>Read lag per partition and say what it means</li></ul></td><td><a href="labs/D1_3_consumer_groups.html">Lab 1.3 · Producers, partitions and consumer groups (part 2 of 3)</a> <span class="muted">(35 min)</span></td></tr>
+<tr><td>4</td><td><b>Event schemas and compatibility</b><br>A registry checks each new schema against the old ones, so producers and consumers can change at different times<ul><li>Register a schema and read records written with an older version</li><li>Say whether a change is backward, forward or fully compatible</li><li>Order the upgrade of producers and consumers for a compatibility mode</li></ul></td><td><a href="labs/D1_4_schemas.html">Lab 1.4 · Producers, partitions and consumer groups (part 3 of 3)</a> <span class="muted">(35 min)</span></td></tr>
+</table></div>
+</div>
+<div class="day">
+<div class="day-head c-cyan"><div><div class="t">Day 2 · 4 sessions · 4 labs</div><h3>Change data capture</h3></div><a class="btn" href="slides/day2.html">Open the slides</a></div>
+<div class="scroll"><table>
+<tr><th>Session</th><th>Topic</th><th>Lab</th></tr>
+<tr><td>1</td><td><b>Log-based versus query-based capture</b><br>Polling sees the states that happen to be there when it looks; the database's log sees every change<ul><li>Show what polling on a timestamp column misses</li><li>Read a change event: operation, before, after, position and transaction</li><li>Explain what a replication slot holds back, and what that costs</li></ul></td><td><a href="labs/D2_1_poll_or_log.html">Lab 2.1 · Capture changes from a payments database (part 1 of 3)</a> <span class="muted">(30 min)</span></td></tr>
+<tr><td>2</td><td><b>Snapshots, deletes and schema changes</b><br>Start from a snapshot without a gap, carry deletes as tombstones and follow a column added mid-stream<ul><li>Take a snapshot and stream from its position with no gap and no overlap</li><li>Carry deletes downstream as tombstones</li><li>Apply a column added mid-stream in the replica</li></ul></td><td><a href="labs/D2_2_snapshot_and_replay.html">Lab 2.2 · Capture changes from a payments database (part 2 of 3)</a> <span class="muted">(35 min)</span></td></tr>
+<tr><td>3</td><td><b>Personal data in change streams</b><br>A change stream copies personal data as it changes: mask at capture, propagate erasure, keep the log only as long as the purpose needs<ul><li>Mask personal fields at capture with a keyed hash</li><li>Propagate an erasure downstream through a compacted topic</li><li>Set topic retention to match the stated purpose</li></ul></td><td><a href="labs/D2_3_personal_data.html">Lab 2.3 · Capture changes from a payments database (part 3 of 3)</a> <span class="muted">(35 min)</span></td></tr>
+<tr><td>4</td><td><b>The outbox pattern</b><br>Write the order and its event in one transaction, and let a relay publish the event<ul><li>Explain the dual-write problem</li><li>Write a row and its event in one database transaction</li><li>Relay outbox rows at least once and say what consumers must do about repeats</li></ul></td><td><a href="labs/D2_4_outbox.html">Lab 2.4 · Addition: an outbox for order events</a> <span class="muted">(35 min)</span></td></tr>
+</table></div>
+</div>
+<div class="day">
+<div class="day-head c-coral"><div><div class="t">Day 3 · 4 sessions · 4 labs</div><h3>State and time</h3></div><a class="btn" href="slides/day3.html">Open the slides</a></div>
+<div class="scroll"><table>
+<tr><th>Session</th><th>Topic</th><th>Lab</th></tr>
+<tr><td>1</td><td><b>Event time and windows</b><br>Count by when things happened, not by when the platform heard of them<ul><li>Tell event time from processing time on a timeline</li><li>Assign events to tumbling, sliding and session windows</li><li>Predict a windowed count before running it</li></ul></td><td><a href="labs/D3_1_event_time.html">Lab 3.1 · Windows and watermarks on late events (AI-off) (part 1 of 3)</a> <span class="muted">(30 min)</span></td></tr>
+<tr><td>2</td><td><b>Watermarks and late data</b><br>A watermark says when a window may close; allowed lateness and a side output decide what happens after<ul><li>Compute a watermark from a bound on disorder</li><li>Send events later than the allowed lateness to a side output</li><li>State a tolerance and compare a streaming result with a batch recomputation</li></ul></td><td><a href="labs/D3_2_watermarks.html">Lab 3.2 · Windows and watermarks on late events (AI-off) (part 2 of 3)</a> <span class="muted">(35 min)</span></td></tr>
+<tr><td>3</td><td><b>Keyed state and checkpoints</b><br>State per key makes a stream remember; a checkpoint saves the state and the positions together<ul><li>Keep per-key state and say how it grows</li><li>Take a checkpoint of state and positions together</li><li>Restore after a crash with nothing lost and nothing repeated</li></ul></td><td><a href="labs/D3_3_state_and_checkpoints.html">Lab 3.3 · Windows and watermarks on late events (AI-off) (part 3 of 3)</a> <span class="muted">(35 min)</span></td></tr>
+<tr><td>4</td><td><b>Joining streams with tables</b><br>A table is a changelog by key: join each event with the row as it was when the event happened<ul><li>Treat a table as a changelog keyed by its primary key</li><li>Join each event with the row as it was at the event's time</li><li>Say when the latest value is the right join and when it is wrong</li></ul></td><td><a href="labs/D3_4_stream_table_join.html">Lab 3.4 · Addition: enrich deliveries with the payment status</a> <span class="muted">(35 min)</span></td></tr>
+</table></div>
+</div>
+<div class="day">
+<div class="day-head c-purple"><div><div class="t">Day 4 · 4 sessions · 4 labs</div><h3>Correctness, tables and views</h3></div><a class="btn" href="slides/day4.html">Open the slides</a></div>
+<div class="scroll"><table>
+<tr><th>Session</th><th>Topic</th><th>Lab</th></tr>
+<tr><td>1</td><td><b>Delivery guarantees and idempotent sinks</b><br>What must happen once is the effect, not the delivery: an idempotent sink, or results and offsets in one transaction<ul><li>Say why the guarantee that matters is about effects, not deliveries</li><li>Make a sink idempotent with a record of what it has counted</li><li>Store offsets with the results in one transaction</li></ul></td><td><a href="labs/D4_1_idempotent_sink.html">Lab 4.1 · Crash, restart and prove there is no double counting (part 1 of 2)</a> <span class="muted">(30 min)</span></td></tr>
+<tr><td>2</td><td><b>Lag, back-pressure, dead letters and replays</b><br>Keep the pipeline moving: watch lag, slow the source down, set aside what cannot be read, and replay from offsets<ul><li>Read lag and say when back-pressure is needed</li><li>Send a record that cannot be parsed to a dead-letter topic</li><li>Recover a loader killed at any moment with nothing lost or repeated</li></ul></td><td><a href="labs/D4_2_kill_and_recover.html">Lab 4.2 · Crash, restart and prove there is no double counting (part 2 of 2)</a> <span class="muted">(35 min)</span></td></tr>
+<tr><td>3</td><td><b>Streams into open table formats</b><br>A micro-batch becomes a table commit: readers see all of it or none; small files are the price of freshness<ul><li>Commit a micro-batch to a table so that readers see all of it or none</li><li>Trade the commit interval against freshness and small files</li><li>Compact small files without changing what readers see</li></ul></td><td><a href="labs/D4_3_table_commits.html">Lab 4.3 · Stream into a table and serve a low-latency view (part 1 of 2)</a> <span class="muted">(35 min)</span></td></tr>
+<tr><td>4</td><td><b>Views, latency budgets and running cost</b><br>Keep a view up to date from each commit, measure what freshness costs, and choose streaming, micro-batch or batch per request<ul><li>Maintain a view incrementally and check it against a full recomputation</li><li>Measure freshness, work per commit and running cost</li><li>Choose streaming, micro-batch or batch for a request and defend it with numbers</li></ul></td><td><a href="labs/D4_4_views_and_cost.html">Lab 4.4 · Stream into a table and serve a low-latency view (part 2 of 2)</a> <span class="muted">(35 min)</span></td></tr>
+</table></div>
+</div>
+<div class="day">
+<div class="day-head c-amber"><div><div class="t">Capstone</div><h3>Capstone: the parcel lockers, defended with a live kill</h3></div><a class="btn" href="slides/capstone.html">Open the slides</a></div>
+<div class="scroll"><table><tr><td>For each participant: six minutes of talk, during which the assessor kills a processor and the participant shows and explains the recovery, then four minutes of questions</td></tr></table></div>
+</div>
+<h2>Capstone</h2>
+<div class="two">
+<div><p>A streaming pipeline for a new event source with a replay-based correctness suite, latency and cost measurements and a decision record, defended in ten minutes</p><p><b>What you submit:</b> Individual. A public GitHub repository link holding the parcel-locker pipeline built from the capstone starter on the seed the trainer issues: the loader and its live view, the reports of requests C2 and C3, the correctness suite with its last run, the measurements, the run log with at least one kill and its recovery, and the decision record for C1 to C3, with the history kept. On the capstone day: six minutes of talk, during which the assessor kills a processor and the participant shows and explains the recovery, then four minutes of questions.</p><p><b>Format:</b> 6 min talk and demo · 4 min Q&amp;A</p></div>
+<div><h3>Rubric</h3><div class="bar c-teal"><span>Correctness suite: at least five replay-based tests, crashes at the worst moments among them, that pass on the trainer's seed and would fail on a loader or view that loses or repeats<i style="--w:100%"></i></span><b>30%</b></div><div class="bar c-cyan"><span>Recovery: after the assessor's kill the pipeline restarts, and the participant shows with counts, checksums and the run log that nothing was lost or counted twice, and explains why<i style="--w:83%"></i></span><b>25%</b></div><div class="bar c-coral"><span>Latency and cost: freshness and work per commit measured on the replay, and running cost per day stated with its assumptions<i style="--w:50%"></i></span><b>15%</b></div><div class="bar c-purple"><span>Decision record: a choice for each of C1 to C3 backed by the measured numbers, with what would change it and who proposes and who approves<i style="--w:67%"></i></span><b>20%</b></div><div class="bar c-amber"><span>Responsible handling: no recipient contact in the table, the view, the reports or the logs; only the fields the requests need are kept; only Public data given to an assistant<i style="--w:33%"></i></span><b>10%</b></div></div>
+</div>
+<h2>Outcomes</h2>
+<p>By the end of the course, participants can:</p>
+<div class="day"><div class="scroll"><table>
+<tr><th></th><th>Outcomes</th><th>Level</th><th>Evidence</th></tr>
+<tr><td><b>LO1</b></td><td>Distinguish logs from queues and the three delivery guarantees, and state what each costs, given five described integration needs</td><td>Awareness</td><td>a choice table matching the reference on four of five</td></tr>
+<tr><td><b>LO2</b></td><td>Configure a partitioned log with keys, schemas and consumer groups that preserve per-entity ordering, given order and courier producers</td><td>Applied</td><td>consumer output showing per-key order under parallel consumers</td></tr>
+<tr><td><b>LO3</b></td><td>Implement log-based change data capture, including deletes and schema changes, given a payments database under synthetic load</td><td>Applied</td><td>a change stream whose replay reproduces the source table</td></tr>
+<tr><td><b>LO4</b></td><td>Implement event-time windows with watermarks and keyed state, and compare them with a batch recomputation, given a replay with late and out-of-order events</td><td>Applied</td><td>results within the stated tolerance</td></tr>
+<tr><td><b>LO5</b></td><td>Build a stream into an open table format that loses and duplicates nothing after a crash, given an injected crash and duplicate redelivery</td><td>Performance</td><td>matching counts and checksums after recovery, with run logs</td></tr>
+<tr><td><b>LO6</b></td><td>Decide between streaming, micro-batch and batch from latency, cost and correctness evidence, given three business requests and the measured pipeline</td><td>Performance</td><td>a decision record defended in the capstone</td></tr>
+</table></div></div>
+<h2>Tools</h2>
+<div class="grid">
+<div class="card c-teal"><h3>Distributed log</h3><p>Apache Kafka · a Kafka-compatible broker</p></div>
+<div class="card c-cyan"><h3>Change data capture</h3><p>Debezium · database-native logical replication</p></div>
+<div class="card c-coral"><h3>Event schemas with a compatibility-checking registry</h3><p>Apache Avro · Protocol Buffers</p></div>
+<div class="card c-purple"><h3>Stream processor and streaming SQL</h3><p>Apache Flink · Apache Spark Structured Streaming</p></div>
+<div class="card c-green"><h3>Open table format</h3><p>Apache Iceberg · Delta Lake</p></div>
+<div class="card c-teal"><h3>Local multi-service environment</h3><p>Docker Compose · Podman</p></div>
+</div>
+<h2>Before you start</h2>
+<h3>Prerequisites</h3>
+<ul><li>DEV-DAT-201 Modern Data Engineering</li><li>Runs multi-service applications with containers on a laptop</li><li>A laptop with about 16 GB of memory for the container stack, or a provided remote workspace</li></ul>
+<div class="note tip">The labs are pages in your browser, linked from the table above and from the slides.</div>
+<h2>Sources</h2>
+<h3>Logs, queues and schemas</h3>
+<ul><li><a href="https://kafka.apache.org/44/design/design/">Apache Kafka 4.4 documentation: design (delivery semantics, idempotent producer, log compaction)</a></li><li><a href="https://avro.apache.org/docs/1.12.0/specification/">Apache Avro 1.12.0 specification: schema resolution</a></li><li><a href="https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html">Confluent documentation: schema evolution and compatibility</a></li><li><a href="https://fastavro.readthedocs.io/en/latest/reader.html">fastavro documentation: reader (schemaless_reader with a reader schema)</a></li><li><a href="https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html">POSIX (The Open Group Base Specifications): rename(), atomic replacement of an existing file</a></li></ul>
+<h3>Change data capture</h3>
+<ul><li><a href="https://debezium.io/documentation/reference/stable/connectors/postgresql.html">Debezium documentation: connector for PostgreSQL (change events, snapshots, tombstones)</a></li><li><a href="https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html">Debezium documentation: outbox event router</a></li><li><a href="https://www.postgresql.org/docs/current/logicaldecoding-explanation.html">PostgreSQL documentation: logical decoding concepts (replication slots)</a></li><li><a href="https://www.postgresql.org/docs/current/sql-altertable.html">PostgreSQL documentation: ALTER TABLE (REPLICA IDENTITY and its default)</a></li></ul>
+<h3>Stream processing</h3>
+<ul><li><a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/">Apache Flink documentation: timely stream processing (event time and watermarks)</a></li><li><a href="https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/stateful-stream-processing/">Apache Flink documentation: stateful stream processing (keyed state and checkpoints)</a></li><li><a href="https://spark.apache.org/docs/latest/streaming/apis-on-dataframes-and-datasets.html">Apache Spark documentation: Structured Streaming APIs (watermarks, output modes, foreachBatch)</a></li><li><a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/sql/reference/queries/joins/">Apache Flink 2.3 documentation: SQL joins (temporal joins with FOR SYSTEM_TIME AS OF)</a></li></ul>
+<h3>Open table formats</h3>
+<ul><li><a href="https://docs.delta.io/delta-streaming/">Delta Lake documentation: table streaming reads and writes (idempotent writes with txnAppId and txnVersion)</a></li><li><a href="https://iceberg.apache.org/docs/latest/maintenance/">Apache Iceberg documentation: maintenance (compaction, expiring snapshots)</a></li></ul>
+<h3>National references</h3>
+<ul><li><a href="https://sdaia.gov.sa/en/SDAIA/about/Documents/PersonalDataProtectionLaw.pdf">Personal Data Protection Law (PDPL)</a></li><li><a href="https://sdaia.gov.sa/en/SDAIA/about/Documents/DataManagementPersonalDataProtectionStandards.pdf">NDMO Data Management and Personal Data Protection Standards</a></li><li><a href="https://sdaia.gov.sa/en/SDAIA/about/Files/GenAIGuidelinesForGovernmentENCompressed.pdf">SDAIA: Generative Artificial Intelligence Guidelines for Government (2025), section 3.5 Privacy and Security</a></li></ul>
+<h2>Files and links</h2>
+<div class="files">
+<a href="practice.html"><b>practice.html</b><span>Practice questions with feedback</span></a>
+<a href="index.md"><b>index.md</b><span>This page as Markdown, for an AI assistant</span></a>
+<a href="llms.txt"><b>llms.txt</b><span>The course for AI assistants (llms.txt)</span></a>
+<a href="https://github.com/SDAIAAcademy/dev-dat-203"><b>SDAIAAcademy/dev-dat-203</b><span>The course repository</span></a>
+</div>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"index.html"},"ai":{"context":{"course":"context/course.md","courseJs":"context/course.js","day":null,"llms":"llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="_engine/academy.js"></script>
+</body>
+</html>

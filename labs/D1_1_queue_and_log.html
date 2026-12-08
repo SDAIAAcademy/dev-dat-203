@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 1.1 · Addition: one stream as a queue and as a log · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D1_1_queue_and_log.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day1.html#lab-1-1">Back to the slides</a></nav></div>
+<span class="tag">Lab 1.1</span>
+<h1>Addition: one stream as a queue and as a log</h1>
+<p>Send the same order events through a queue and a log, crash a consumer between its two steps, and fill the choice table for five integration needs</p>
+<div class="meta"><span>30 minutes</span><span>Day 1</span><span>Session 1: Logs, queues and delivery guarantees</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="1.1">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>The same order events sent through a queue and through a log, with two readers each; a consumer that crashes between its two steps, run in both orders; and a choice table for five integration needs of the delivery company, each with a stream shape, a guarantee and the reason.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The course folder, with uv installed (the setup check of Session 1)</li>
+    <li>An editor and a terminal open in the course folder</li>
+    <li>AI policy: <b>tutor</b>. An assistant may explain an idea; it does not write your code or your choices</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and run the given queue and log <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 1.1
+uv run --project labs labs/kit/lab.py run 1.1</code></pre>
+    <p>The lab's folder is <code>dd203-labs/1.1</code> beside the course folder. The run stops at Part 2 with <code>not written yet: consume() in work.py</code>; Part 1 has already printed how many events each reader saw through each shape.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write consume() in both commit orders <span class="min">10 min</span></h3>
+    <p>Open <code>dd203-labs/1.1/work.py</code>. A consumer has two steps for each record: handle it, and commit the next offset. <code>consume()</code> takes the mode: <code>at_most_once</code> commits first, <code>at_least_once</code> handles first. Nothing else changes between the two.</p>
+  </div>
+
+  <div class="step">
+    <h3>Crash every 50 events; count what is lost and what is repeated <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 1.1</code></pre>
+    <p>The harness kills the consumer between its two steps on every 50th event and restarts it from the last committed offset. Read the Part 2 table: which mode loses events, which handles some twice, and why the counts are what they are.</p>
+  </div>
+
+  <div class="step">
+    <h3>Fill choices.json for the five needs <span class="min">7 min</span></h3>
+    <p>For each need N1 to N5: <code>shape</code> is <code>log</code> or <code>queue</code>; <code>guarantee</code> is <code>at-most-once</code>, <code>at-least-once</code> or <code>exactly-once-effect</code>; <code>why</code> is one sentence naming what the choice costs.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 1.1</code></pre>
+    <p>The check looks for the evidence of both modes and five complete rows. It does not mark your choices: the trainer compares them with the reference in the debrief.</p>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Add a sixth need from the case and argue its row with a neighbour.</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Through the queue, why did the two readers together see each event once, and through the log each reader see all of them?</li>
+    <li>In which mode does a crash lose an event, and where exactly in <code>consume()</code> does it happen?</li>
+    <li>Which need could tolerate losing an event, and what would it cost to guarantee none is lost?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203: the queue gives 300 events to each reader (600 together, each once); the log gives all 600 to each. At most once: 12 crashes, 12 events lost, none twice. At least once: 12 crashes, none lost, 12 handled twice.</p>
+    <p>Reference choices in <code>labs/solutions/1_1/choices.json</code>: N1 log, at-least-once; N2 queue, at-least-once; N3 log, at-most-once; N4 log, exactly-once-effect; N5 queue, at-least-once. The outcome's bar is four of five; N2 and N5 are often argued as logs, which is defensible if the reason names consumer groups; N4 as "exactly once" without saying that it is the effect, made by an idempotent sink, is the trap.</p>
+  </details>
+</article>
+<nav class="pager"><span></span><a href="D1_2_keys_and_partitions.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"1.1","title":"Addition: one stream as a queue and as a log","summary":"Send the same order events through a queue and a log, crash a consumer between its two steps, and fill the choice table for five integration needs","minutes":30,"day":1,"unit":"Day 1","session":1,"deck":"../slides/day1.html#lab-1-1","prev":null,"next":"D1_2_keys_and_partitions.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

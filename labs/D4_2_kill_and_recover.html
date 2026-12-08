@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 4.2 · Crash, restart and prove there is no double counting (part 2 of 2) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D4_2_kill_and_recover.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day4.html#lab-4-2">Back to the slides</a></nav></div>
+<span class="tag">Lab 4.2</span>
+<h1>Crash, restart and prove there is no double counting (part 2 of 2)</h1>
+<p>Kill the table loader, restart it, let the producer send records again, and prove with counts, checksums and the run log that the table holds each event once</p>
+<div class="meta"><span>35 minutes</span><span>Day 4</span><span>Session 2: Lag, back-pressure, dead letters and replays</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="4.2">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>A table loader, a process of its own, killed hard at a moment you do not choose, restarted, then fed the producer's redelivery of 200 records. Evidence: the table holds every valid delivered event exactly once (same count and checksum as the topic), the malformed record is on the dead-letter topic, the lag is zero, and the run log shows the kill and the restarts.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The kit's table format: data files plus a commit log; a commit can carry a writer id and a version, and a write whose version is not newer than the last one of its writer is skipped</li>
+    <li>AI policy: <b>tutor</b>. Graded with Lab 4.1: start with your seed</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the loader and the run log <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 4.2 --seed N</code></pre>
+    <p>The loader reads <code>deliveries-in</code> in batches of 40 per partition, appends each batch to <code>tables/deliveries</code>, and commits its offsets. Each start and end is written to <code>out/runs.log</code>.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write load_batch() <span class="min">12 min</span></h3>
+    <p>The docstring gives the four steps: dead letters, repeats, the append with a writer id and version, then the offsets. The writer id and version are what make a batch read again after a crash harmless; think about which crash each step protects against before you write it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Kill it with chaos; restart it <span class="min">7 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py chaos 4.2 --kill-after 1.5
+uv run --project labs labs/kit/lab.py run 4.2</code></pre>
+    <p>The first command starts the loader and kills its process after 1.5 seconds; no clean-up code runs. If chaos says the process finished by itself, start again with <code>--discard</code> and a smaller <code>--kill-after</code>. The second restarts it: it recovers and finishes.</p>
+  </div>
+
+  <div class="step">
+    <h3>Redeliver, run again, read the status <span class="min">7 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.2 redeliver
+uv run --project labs labs/kit/lab.py run 4.2 status</code></pre>
+    <p>The producer re-sends 200 records it had sent before, and the loader runs again. The status compares the table with the topic: rows, distinct ids, checksums, dead letters, lag, data files and live files.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 4.2</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Kill it ten times at random moments: does the checksum ever differ?</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>A kill lands after the table commit and before the offset commit. What does the restart read, and why does the table not change?</li>
+    <li>Why does the writer id include the partition?</li>
+    <li>The status may show more data files than live files. What are the others, and what removes them?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Reference: one writer id per partition, version = the offset after the batch's last record. Seed 203: 1,145 rows, checksums equal, one dead letter (E-BROKEN, event time "unknown"), lag 0; the redelivery adds no row. Where the kill lands depends on the machine: it shows in <code>runs.log</code> as the table version and rows at the restart.</p>
+    <p>Traps: one writer id for all partitions with a version made of the sum of offsets: a batch of another partition can then get the same version as a batch lost in a crash and be skipped, losing rows (the reference had this bug until a test of that exact crash found it; tell the room, it is a good story for the defence). Committing offsets before the append. Retrying the malformed record for ever. Third question: data files of a writer killed before its commit, in no version; <code>vacuum()</code> removes them, Lab 4.3's stretch.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D4_1_idempotent_sink.html" rel="prev">← Previous lab</a><a href="D4_3_table_commits.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"4.2","title":"Crash, restart and prove there is no double counting (part 2 of 2)","summary":"Kill the table loader, restart it, let the producer send records again, and prove with counts, checksums and the run log that the table holds each event once","minutes":35,"day":4,"unit":"Day 4","session":2,"deck":"../slides/day4.html#lab-4-2","prev":"D4_1_idempotent_sink.html","next":"D4_3_table_commits.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

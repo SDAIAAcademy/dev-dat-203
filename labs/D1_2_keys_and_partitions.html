@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 1.2 · Producers, partitions and consumer groups (part 1 of 3) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D1_2_keys_and_partitions.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day1.html#lab-1-2">Back to the slides</a></nav></div>
+<span class="tag">Lab 1.2</span>
+<h1>Producers, partitions and consumer groups (part 1 of 3)</h1>
+<p>Produce the order and courier events with a key of your choice, compare three keyings for order and balance, and apply retention</p>
+<div class="meta"><span>35 minutes</span><span>Day 1</span><span>Session 2: Partitions, keys and offsets</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="1.2">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>The replay's order and courier events published to two topics with keys you chose, evidence that no order's events are read out of order by parallel consumers, a comparison with keying by zone and with no key, and the courier topic's retention applied.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The course log in the kit: topics, partitions, offsets and retention, as files in the lab's folder</li>
+    <li>AI policy: <b>tutor</b></li>
+    <li>Graded: the line <i>Producers, partitions and consumer groups</i> (Labs 1.2 to 1.4) counts 6% of the course. Start each of its labs with the seed your trainer gives you, <code>--seed N</code>, and show the check's PASS</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the producer and the topic settings <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 1.2 --seed N
+uv run --project labs labs/kit/lab.py run 1.2</code></pre>
+    <p>In <code>work.py</code>, the docstring of <code>produce_all()</code> gives the two topics: <code>orders</code> with 6 partitions and no retention, <code>couriers</code> with 3 partitions and a retention of 1,800 seconds.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write key_for() and produce_all() <span class="min">12 min</span></h3>
+    <p>The key names the entity whose events must stay in order. Order events go to <code>orders</code>, courier shift events to <code>couriers</code>, each with <code>ts</code> set to its event time, so that retention can work on it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare keying by order, by zone and with no key <span class="min">8 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 1.2</code></pre>
+    <p>The given report reads the partitions at different speeds, as parallel consumers would. For each keying: records per partition, the largest share, and how many orders were seen out of order.</p>
+  </div>
+
+  <div class="step">
+    <h3>Apply retention at the end of the hour; read what is left <span class="min">5 min</span></h3>
+    <p>The run applies retention to <code>couriers</code> as if the clock stood at the end of the replay. Read how many records it removed, from which offsets the partitions now start, and what a consumer starting now could no longer read.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 1.2</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Find the busiest key and its partition: would more partitions help it?</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Why does keying by zone keep order for each order and still hurt the pipeline?</li>
+    <li>What does a partition's start offset tell a consumer that joins after retention ran?</li>
+    <li>If the topic grew from 6 to 12 partitions tomorrow, which orders would be at risk, and when?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Key: the order id for order events, the courier id for courier events. Seed 203: orders partitions hold 714, 828, 808, 794, 834 and 712 records; keyed by order the largest share is 0.178 with no order out of order; by zone the largest share is 0.379 and one partition is empty (12 zones hash unevenly onto 6 partitions); with no key, 746 orders are seen out of order. Retention removes 505 courier records.</p>
+    <p>Traps: keying by event id (balanced but no order per entity); forgetting <code>ts</code>, so retention removes nothing. Stretch: more partitions do not split one key; they only move it, and reorder in-flight keys during the change.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D1_1_queue_and_log.html" rel="prev">← Previous lab</a><a href="D1_3_consumer_groups.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"1.2","title":"Producers, partitions and consumer groups (part 1 of 3)","summary":"Produce the order and courier events with a key of your choice, compare three keyings for order and balance, and apply retention","minutes":35,"day":1,"unit":"Day 1","session":2,"deck":"../slides/day1.html#lab-1-2","prev":"D1_1_queue_and_log.html","next":"D1_3_consumer_groups.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+ "type": "record",
+ "name": "CourierEvent",
+ "namespace": "course.delivery",
+ "doc": "Version 2: adds the vehicle, with a default so that old records still read.",
+ "fields": [
+  {"name": "event_id", "type": "string"},
+  {"name": "type", "type": {"type": "enum", "name": "CourierEventType", "symbols": ["shift_started", "zone_changed", "shift_ended"]}},
+  {"name": "courier_id", "type": "string"},
+  {"name": "zone", "type": "string"},
+  {"name": "event_time", "type": "long", "doc": "seconds from the start of the replay"},
+  {"name": "vehicle", "type": "string", "default": "unknown"}
+ ]
+}

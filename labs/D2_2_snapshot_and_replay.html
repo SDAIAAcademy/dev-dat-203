@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 2.2 · Capture changes from a payments database (part 2 of 3) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D2_2_snapshot_and_replay.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day2.html#lab-2-2">Back to the slides</a></nav></div>
+<span class="tag">Lab 2.2</span>
+<h1>Capture changes from a payments database (part 2 of 3)</h1>
+<p>Snapshot the payments table while it changes, stream from the position read before the snapshot, and replay into a replica whose checksum matches the source</p>
+<div class="meta"><span>35 minutes</span><span>Day 2</span><span>Session 2: Snapshots, deletes and schema changes</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="2.2">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>A connector that starts with a snapshot while the service keeps writing, then streams every change from the right position, with deletes followed by tombstones and the column added half way through. Evidence: the table rebuilt from the topic alone has the same checksum as the source.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The payments database after its old journal was recycled: a new connector cannot start from the beginning</li>
+    <li>AI policy: <b>tutor</b>. Graded with Labs 2.1 and 2.3: start with your seed</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the change event format <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 2.2 --seed N</code></pre>
+    <p>In <code>work.py</code>, <code>emit()</code> (given) publishes one journal entry as a change event: <code>op</code> is r, c, u or d; then <code>before</code>, <code>after</code> and the source position. After a delete it publishes a tombstone, and a schema change goes to its own topic.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write snapshot_then_stream() <span class="min">13 min</span></h3>
+    <p>Read the snapshot page by page as <code>r</code> events while the service keeps going (<code>service.tick()</code> after each page), then stream from the right position until the service is done. Which position is right is the point of the lab: decide it before you write the first line.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write replay() with deletes and the new column <span class="min">10 min</span></h3>
+    <p>Rebuild the table from the topic alone, from offset 0: upsert the after image of r, c and u, delete on d, skip tombstones, and add a column the first time an after image carries it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare the checksums <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 2.2</code></pre>
+    <p>The run prints the operations published, the position the stream started after, and the checksums of the source table and the replica.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 2.2</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Read the position after the snapshot instead of before: which changes go missing?</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>A row changed while its page was being read: which events of the topic carry that change, and why does the replay end right anyway?</li>
+    <li>What does a consumer of a compacted topic lose if the tombstone is never published?</li>
+    <li>Why did the replay need nothing but the topic?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>The position is read before the snapshot: changes made during the snapshot are then streamed again and applied after it, which is harmless because they are upserts of the later state. Seed 203: 394 snapshot rows, stream after position 643; ops r 394, c 281, u 298, d 44 and 44 tombstones; the replica's 629 rows have the source's checksum. This is the order Debezium's snapshot follows: it reads the log position, then the rows, then streams from the position.</p>
+    <p>Traps: position read after the snapshot (changes made during it are lost); forgetting to tick the service during the snapshot (it works, and teaches nothing); creating the new column from the source's schema instead of from the event.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D2_1_poll_or_log.html" rel="prev">← Previous lab</a><a href="D2_3_personal_data.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"2.2","title":"Capture changes from a payments database (part 2 of 3)","summary":"Snapshot the payments table while it changes, stream from the position read before the snapshot, and replay into a replica whose checksum matches the source","minutes":35,"day":2,"unit":"Day 2","session":2,"deck":"../slides/day2.html#lab-2-2","prev":"D2_1_poll_or_log.html","next":"D2_3_personal_data.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+ "type": "record",
+ "name": "CourierEvent",
+ "namespace": "course.delivery",
+ "doc": "A courier's shift or zone change. Version 1, in use by the dispatch view.",
+ "fields": [
+  {"name": "event_id", "type": "string"},
+  {"name": "type", "type": {"type": "enum", "name": "CourierEventType", "symbols": ["shift_started", "zone_changed", "shift_ended"]}},
+  {"name": "courier_id", "type": "string"},
+  {"name": "zone", "type": "string"},
+  {"name": "event_time", "type": "long", "doc": "seconds from the start of the replay"}
+ ]
+}

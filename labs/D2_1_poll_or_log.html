@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 2.1 · Capture changes from a payments database (part 1 of 3) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D2_1_poll_or_log.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day2.html#lab-2-1">Back to the slides</a></nav></div>
+<span class="tag">Lab 2.1</span>
+<h1>Capture changes from a payments database (part 1 of 3)</h1>
+<p>Run the payments service under load, capture it by polling and from its change journal, and count what polling never saw</p>
+<div class="meta"><span>30 minutes</span><span>Day 2</span><span>Session 1: Log-based versus query-based capture</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="2.1">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>The payments database captured twice while its service runs: once by polling on <code>updated_at</code>, once from its change journal. Evidence: the log-based replica equals the table row for row; the poller never saw a delete, kept rows the table no longer has, and missed states that lasted less than its interval.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The kit's payments database (SQLite), whose change journal is kept by the database itself: you do not change the service's code</li>
+    <li>AI policy: <b>tutor</b></li>
+    <li>Graded: the line <i>Capture changes from a payments database</i> (Labs 2.1 to 2.3) counts 6% of the course; start each with your seed, <code>--seed N</code></li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and run the payments workload <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 2.1 --seed N
+uv run --project labs labs/kit/lab.py run 2.1</code></pre>
+    <p>The service authorises, captures, fails and refunds payments, and deletes failed attempts soon after. Both captures wake every six transactions.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write poll() <span class="min">8 min</span></h3>
+    <p>Query-based capture: the rows whose <code>updated_at</code> is greater than the last value seen, and the new last value. It is the query most teams write first.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write read_log() <span class="min">10 min</span></h3>
+    <p>Log-based capture: every journal entry after the last position read, page by page with <code>db.read_changes()</code> until none is left, and the last position. Each entry has an operation, a before and an after image, a position (<code>lsn</code>) and a transaction id.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare both captures with the truth <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 2.1</code></pre>
+    <p>The table compares authorised states seen, deletes seen, and rows still in each replica that the table no longer has.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 2.1</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Poll twice as often: which misses remain, and why?</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Why can no poll interval, however short, see a delete?</li>
+    <li>Which authorised states did the poller miss, and what happened to those rows before it woke?</li>
+    <li>The journal grows while no one reads it. What does that cost the database, and who decides how long it may grow?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203, 521 transactions and 88 wake-ups: the poller saw 119 authorised states against 329 in the journal, 0 deletes against 55, and its replica kept 37 rows deleted at the source. The log-based replica equals the table.</p>
+    <p>Traps: <code>&gt;=</code> instead of <code>&gt;</code> on <code>updated_at</code> (repeats, harmless here, a cost elsewhere); reading one page of the journal only. The third question leads to Session 2.3: a replication slot keeps the database's log until the connector confirms it, so a stopped connector fills the disk.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D1_4_schemas.html" rel="prev">← Previous lab</a><a href="D2_2_snapshot_and_replay.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"2.1","title":"Capture changes from a payments database (part 1 of 3)","summary":"Run the payments service under load, capture it by polling and from its change journal, and count what polling never saw","minutes":30,"day":2,"unit":"Day 2","session":1,"deck":"../slides/day2.html#lab-2-1","prev":"D1_4_schemas.html","next":"D2_2_snapshot_and_replay.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

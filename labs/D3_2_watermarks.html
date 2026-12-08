@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="lab" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3.2 · Windows and watermarks on late events (AI-off) (part 2 of 3) · Streaming and Change Data Capture</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="D3_2_watermarks.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<div class="top"><div class="logo"></div><nav><a href="../index.html">Course page</a><a href="../slides/day3.html#lab-3-2">Back to the slides</a></nav></div>
+<span class="tag">Lab 3.2</span>
+<h1>Windows and watermarks on late events (AI-off) (part 2 of 3)</h1>
+<p>Count deliveries per zone in 5-minute windows with a watermark and allowed lateness, and tune both until the result is within the stated tolerance of the batch recomputation</p>
+<div class="meta"><span>35 minutes</span><span>Day 3</span><span>Session 2: Watermarks and late data</span></div>
+</div>
+</header>
+<main class="wrap">
+<article class="lab" data-lab="3.2">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>A streaming count of deliveries per zone in five-minute event-time windows, with a watermark and allowed lateness, whose final figures are within the stated tolerance of a batch recomputation, with every missing event accounted for in the side output.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The stated tolerance, at the top of <code>work.py</code>: at most 1% of the distinct delivered events missing from the streaming figures, each of them in the side output, and every window's figure plus its side-output events equal to the batch figure</li>
+    <li>AI policy: <b>off</b>. Graded with Labs 3.1 and 3.3: start with your seed</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and read the tolerance and the harness <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 3.2 --seed N</code></pre>
+    <p><code>WindowCount</code> keeps the open windows, the event ids counted, the emitted figures and the side output. <code>fire()</code> is given: it emits a window when the watermark passes its end and closes it when the watermark passes its end plus the allowed lateness.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write watermark(), on_event() and batch() <span class="min">15 min</span></h3>
+    <p>The watermark is the largest event time seen minus the bound. <code>on_event()</code> drops repeats by id, sends an event whose window has closed to the side output, counts the rest, and emits an update when the window had already fired. <code>batch()</code> is the recomputation over every event, once each.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run with the defaults; read what is missing and the side output <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 3.2</code></pre>
+    <p>The defaults are a bound of 60 seconds and an allowed lateness of 120. Read the share missing, the side output, the windows equal to the batch and the number of emits.</p>
+  </div>
+
+  <div class="step">
+    <h3>Tune the bound and the lateness until within tolerance <span class="min">7 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 3.2 --bound 60 --lateness 180</code></pre>
+    <p>Change the two numbers, one at a time, and keep a note of each run: what each extra second costs in emits and in how long a window stays open. Every run is kept in <code>out/</code>; the check looks for one within tolerance.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 3.2</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Count the extra emits each minute of lateness costs.</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Which setting decides when a window's first figure appears, and which decides when it can no longer change?</li>
+    <li>With a bound of 10 and no lateness, why is so much in the side output?</li>
+    <li>Why must the side output plus the streaming figure equal the batch figure exactly, while "missing" may be up to 1%?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203, 1,145 distinct deliveries in 153 windows. Bound 60, lateness 120: 12 events to the side output, 1.05% missing, 142 windows equal, 162 emits: just outside the tolerance, on purpose. Bound 60, lateness 300: 6 in the side output, 0.52%, 147 equal, 168 emits: within. Bound 10, lateness 0: 37, 3.23%, 124 equal, 153 emits. The reference solution runs all three.</p>
+    <p>Traps: deduplicating only inside a window (a repeat that arrives after its window closed then lands in the side output); a watermark that goes backwards when an old event arrives. The batch recomputation is the reference LO4 asks for: that is why it is part of the lab and not given.</p>
+  </details>
+</article>
+<nav class="pager"><a href="D3_1_event_time.html" rel="prev">← Previous lab</a><a href="D3_3_state_and_checkpoints.html" rel="next">Next lab →</a></nav>
+</main>
+<footer><div class="wrap">SDAIA Academy · AI Engineering Track · Streaming and Change Data Capture<br><span class="muted">Course version 2027.1.0 · engine 1.0.0 · built 2026-12-08 · commit 4b461b2</span></div></footer>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T16:33:48Z","version":"2027.1.0","commit":"4b461b2"},"course":{"id":"dev-dat-203","code":"DEV-DAT-203","title":"Streaming and Change Data Capture","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-dat-203/","repo":"SDAIAAcademy/dev-dat-203","home":"../index.html"},"lab":{"id":"3.2","title":"Windows and watermarks on late events (AI-off) (part 2 of 3)","summary":"Count deliveries per zone in 5-minute windows with a watermark and allowed lateness, and tune both until the result is within the stated tolerance of the batch recomputation","minutes":35,"day":3,"unit":"Day 3","session":2,"deck":"../slides/day3.html#lab-3-2","prev":"D3_1_event_time.html","next":"D3_3_state_and_checkpoints.html","alt":{}},"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":null,"llms":"../llms.txt"},"tasks":[],"tools":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

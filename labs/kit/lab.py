@@ -128,7 +128,8 @@ def main() -> int:
         return run(folder, rest)
     if args.command == "chaos":
         return chaos(folder, args.kill_after, rest)
-    print(f"checking lab {args.lab}: {TITLES[args.lab]}")
+    meta = read_json(folder / ".lab.json") or {}
+    print(f"checking lab {args.lab} (seed {meta.get('seed', '?')}): {TITLES[args.lab]}")
     passed = checks.CHECKS[args.lab](folder)
     print("PASS" if passed else "NOT DONE YET")
     return 0 if passed else 1

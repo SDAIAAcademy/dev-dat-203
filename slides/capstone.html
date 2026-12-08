@@ -1,93 +1,129 @@
 <section class="slide title" id="title" data-auto="title">
-  <aside class="notes">Today is theirs: keep your own talking to the opening and the closing. Confirm the running order and the demo setup (screen sharing, accounts, a recorded backup) first.</aside>
+  <aside class="notes"><p>Today is the participants'. Keep your own talking to the opening, the reviews and the close. Before anyone arrives: the supervised check printed, one per participant (the paper is not written yet; when it is, it is kept in the trainer's pack, off the public repository); a clone of each capstone repository on the trainer's laptop with its suite run once on the participant's seed; and the trainer's verification script from the pack, which compares a repository's table and views with the truth for that seed.</p></aside>
 </section>
 
 <section class="slide" id="agenda" data-label="Agenda">
-  <div class="kicker">Capstone</div>
-  <h2>How the presentations run</h2>
+  <div class="kicker">Capstone day</div>
+  <h2>How the day runs</h2>
   <div class="agenda">
-    <div class="item now"><div><b>Expectations and final prep</b><small>the rubric, a last rehearsal, then the first presentations</small></div></div>
-    <div class="item"><div><b>Presentations</b><small>each one timed, with questions after it</small></div></div>
-    <div class="item"><div><b>Review and closing</b><small>peer feedback, the trainer's review, what next</small></div></div>
+    <div class="item now"><div><b>Opening</b><small>the rubric and the defence format</small></div></div>
+    <div class="item"><div><b>Supervised check</b><small>assistant off, on paper: window outputs and failure effects from timelines</small></div></div>
+    <div class="item"><div><b>Final preparation</b><small>finish the pipeline, run the suite, push</small></div></div>
+    <div class="item"><div><b>Defences</b><small>six minutes with a live kill, then four of questions</small></div></div>
+    <div class="item"><div><b>Reviews and next steps</b><small>peer review, the trainer's review, the follow-up task</small></div></div>
   </div>
+  <aside class="notes"><p>Minutes for a cohort of 16. Assessment, 120: the supervised check 40 and the live kill-and-recover part of each defence, 5 × 16 = 80. Capstone, 360: opening 15, final preparation 150, the rest of each defence 5 × 16 = 80, changeovers 1 × 16 = 16, peer review 45, trainer review 34, follow-up brief 20. Take breaks between blocks, not inside them.</p></aside>
 </section>
 
 <section class="slide" id="rubric" data-label="The rubric">
-  <div class="kicker">How presentations are scored</div>
+  <div class="kicker">How the capstone is scored · 50% of the course</div>
   <h2>The rubric</h2>
   <div class="bars">
-    <div class="row"><span>REPLACE: rubric criterion 1 and its weight (the weights add up to 100)</span><div class="bar c-teal" style="--w:100%"></div><span class="val">25%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 2 and its weight (the weights add up to 100)</span><div class="bar c-cyan" style="--w:100%"></div><span class="val">25%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 3 and its weight (the weights add up to 100)</span><div class="bar c-coral" style="--w:80%"></div><span class="val">20%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 4 and its weight (the weights add up to 100)</span><div class="bar c-purple" style="--w:80%"></div><span class="val">20%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 5 and its weight (the weights add up to 100)</span><div class="bar c-amber" style="--w:40%"></div><span class="val">10%</span></div>
+    <div class="row"><span>Correctness suite: replays, crashes at the worst moments</span><div class="bar c-teal" style="--w:100%"></div><span class="val">30%</span></div>
+    <div class="row"><span>Recovery: after the assessor's kill, shown and explained</span><div class="bar c-cyan" style="--w:83%"></div><span class="val">25%</span></div>
+    <div class="row"><span>Decision record: C1 to C3 backed by measured numbers</span><div class="bar c-purple" style="--w:67%"></div><span class="val">20%</span></div>
+    <div class="row"><span>Latency and cost: measured, with assumptions</span><div class="bar c-coral" style="--w:50%"></div><span class="val">15%</span></div>
+    <div class="row"><span>Responsible handling: no recipient contact anywhere</span><div class="bar c-amber" style="--w:33%"></div><span class="val">10%</span></div>
   </div>
-  <div class="callout tip mt"><b>Show results from at least two measured runs.</b> A claim without a number is a plan, not a result.</div>
-  <aside class="notes">Walk through each criterion with one example of what full marks look like.</aside>
+  <aside class="notes"><p>The full wording of each criterion is in the README. Course weights: supervised check 20%, graded labs 30%, capstone 50%. Passing: 70% overall and at least 60% on both the check and the capstone.</p></aside>
 </section>
 
-<section class="slide" id="format" data-label="Format">
-  <div class="kicker">Format</div>
-  <h2>10 minutes for each presentation</h2>
+<section class="slide" id="format" data-label="The defence">
+  <div class="kicker">The defence</div>
+  <h2>Six minutes of talk with a live kill, then four minutes of questions</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>1 · The problem</h4><p class="small mb0">Who, what, why now. One slide.</p></div>
-    <div class="card c-cyan"><h4>2 · What you built</h4><p class="small mb0">Design, decisions, trade-offs. Then the live demo.</p></div>
-    <div class="card c-coral"><h4>3 · What you measured</h4><p class="small mb0">Baseline, improvement, failures found, what comes next.</p></div>
+    <div class="card c-teal"><h4>1 · The pipeline</h4><p class="small mb0">Your design for C1 to C3, and what your suite proves, from its last run.</p></div>
+    <div class="card c-coral"><h4>2 · The kill</h4><p class="small mb0">The assessor kills your loader while it runs. You restart it and show, with counts, checksums and the run log, that nothing was lost or counted twice.</p></div>
+    <div class="card c-cyan"><h4>3 · The decision</h4><p class="small mb0">Your choice for each request and the numbers behind it.</p></div>
   </div>
-  <div class="callout note mt"><b>Peer feedback.</b> After each talk, everyone writes one strength, one question and one suggestion.</div>
+  <div class="callout note mt"><b>Then four minutes of questions</b> on your code, including any line an assistant generated: what it does and why it is there.</div>
+  <aside class="notes"><p>The kill: start the participant's loader on a fresh copy of their topic with <code>lab.py chaos capstone --kill-after</code> and a delay you choose; the participant restarts it and runs <code>status</code>. Ask which of the three crash moments the run log shows. The marking notes are in the trainer's pack.</p></aside>
 </section>
 
-<section class="slide order" id="running-order" data-label="Running order">
+<section class="slide dark" id="supervised-check" data-label="Supervised check">
+  <div class="kicker">Supervised check · assistant off</div>
+  <h1>40 minutes, on paper</h1>
+  <div class="timer" data-minutes="40"></div>
+  <p class="lead">Predict window outputs and failure effects from event timelines.</p>
+  <aside class="notes"><p>Laptops closed; no assistance. Press T to start the timer and collect the papers when it ends. The paper and its key are not written yet; they belong in the trainer's pack, not in this repository. Passing the course needs at least 60% on this check.</p></aside>
+</section>
+
+<section class="slide dark" id="final-prep" data-label="Final preparation">
+  <div class="kicker">Before the first defence</div>
+  <h1>Final preparation · 150 minutes</h1>
+  <div class="timer" data-minutes="150"></div>
+  <p class="lead">Run your suite on your seed, run chaos and a restart yourself, and push: the repository as it stands at the end of this block is what is marked.</p>
+  <aside class="notes"><p>Press T to start. Walk the room: every repository public, its history kept, <code>out/suite.json</code> and <code>out/runs.log</code> committed, no recipient contact in any file, no secret. Pull each repository again at the end of the block.</p></aside>
+</section>
+
+<section class="slide order" id="running-order" data-label="Running order" data-read="scaled">
   <div class="kicker">Running order</div>
-  <h2>Who presents when</h2>
+  <h2>Who defends when</h2>
   <table class="t small">
-    <tr><th>#</th><th>Presenter</th><th>Project</th></tr>
-    <tr><td>1</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>2</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>3</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>4</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>5</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>6</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>7</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>8</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
+    <tr><th>#</th><th>Participant</th><th>Seed</th><th>#</th><th>Participant</th><th>Seed</th></tr>
+    <tr><td>1</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>9</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>2</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>10</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>3</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>11</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>4</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>12</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>5</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>13</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>6</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>14</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>7</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>15</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
+    <tr><td>8</td><td><input placeholder="label"></td><td><input placeholder="seed"></td><td>16</td><td><input placeholder="label"></td><td><input placeholder="seed"></td></tr>
   </table>
-  <aside class="notes">Type the names in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.</aside>
+  <aside class="notes">Type the participants and their seeds in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.</aside>
 </section>
 
-<section class="slide dark" id="final-prep" data-label="Before the first presentation">
-  <div class="kicker">Before the first presentation</div>
-  <h1>Final prep · 20 minutes</h1>
-  <div class="timer" data-minutes="20"></div>
-  <p class="lead">Rehearse once, record a backup, try the demo on this screen.</p>
-  <aside class="notes">Press T to start the timer. Breaks are not slides: press B when the room needs one.</aside>
-</section>
-
-<section class="slide dark presenting" id="now-presenting" data-label="Now presenting">
-  <div class="kicker center">Now presenting</div>
-  <div class="center"><input placeholder="Presenter · project"></div>
+<section class="slide dark presenting" id="now-presenting" data-label="Now defending">
+  <div class="kicker center">Now defending</div>
+  <div class="center"><input placeholder="Participant · seed"></div>
   <div class="timers mt">
-    <div><h3>Talk and demo</h3><div class="timer" data-minutes="10"></div></div>
+    <div><h3>Talk, with the kill</h3><div class="timer" data-minutes="6"></div></div>
+    <div><h3>Questions</h3><div class="timer" data-minutes="4"></div></div>
   </div>
-  <aside class="notes">Type the presenter's name and press T to start the timer. Reuse this slide for every presenter.</aside>
+  <aside class="notes">Type the participant, press T to start the six-minute timer, and kill the loader when the participant starts the pipeline part of the talk. Then four minutes of questions, then one minute to change over. Reuse this slide for every participant.</aside>
+</section>
+
+<section class="slide" id="peer-review" data-label="Peer review">
+  <div class="kicker">Peer review · 45 minutes</div>
+  <h2>Run a classmate's pipeline on a fresh clone, and try to break it</h2>
+  <ul class="bullets">
+    <li>Clone the repository of the participant after you in the running order</li>
+    <li>Follow its README unaided: start, load, kill it with chaos at a moment you choose, restart</li>
+    <li>Run its suite; read its decision record against its measurements</li>
+    <li>Write one strength, one question and one suggestion as an issue on their repository</li>
+  </ul>
+  <aside class="notes"><p>Pairs follow the running order: 1 reviews 2, and so on, 16 reviews 1. The issue stays on the repository as evidence of the review.</p></aside>
 </section>
 
 <section class="slide" id="review" data-label="Trainer review">
   <div class="kicker">Trainer review</div>
-  <h2>What the presentations showed</h2>
+  <h2>What the pipelines showed</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several projects got right.</p></div>
-    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">What most projects would fix next.</p></div>
+    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several pipelines got right.</p></div>
+    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">What most pipelines would fix next.</p></div>
     <div class="card c-purple"><h4>One surprise</h4><p class="small mb0">Something nobody expected.</p></div>
   </div>
-  <aside class="notes">Fill these in from your scoring notes during the last break. Name projects for strengths; keep gaps anonymous.</aside>
+  <aside class="notes">Fill these in from your scoring notes during the last break. Name repositories for strengths; keep gaps anonymous.</aside>
+</section>
+
+<section class="slide" id="follow-up" data-label="The follow-up task">
+  <div class="kicker">Follow-up task · within two weeks</div>
+  <h2>One new event type, and a pipeline that still holds</h2>
+  <ul class="bullets">
+    <li>The trainer opens an issue on your repository: the lockers start sending a new event type</li>
+    <li>You register the change compatibly, handle it in the loader and the views, and extend your suite</li>
+    <li>You run the suite and one chaos kill again, and update the decision record if a number moved</li>
+    <li>About an hour; the issue, the commits and <code>out/suite.json</code> are the record</li>
+  </ul>
+  <aside class="notes"><p>This is the tracked follow-up task of the course plan (60 minutes of guided self-study). Check the dates of the commits and that the suite still passes on the participant's seed.</p></aside>
 </section>
 
 <section class="slide" id="what-next" data-label="After the course">
   <div class="kicker">After the course</div>
   <h2>Keep going</h2>
   <ul class="bullets">
-    <li><b>Your project stays yours:</b> keep it reproducible and add the next improvement you named today</li>
-    <li><b>Next Academy course:</b> REPLACE: the course that follows this one</li>
+    <li><b>Your repository stays yours:</b> the suite is the proof; keep it passing</li>
+    <li><b>Next Academy course:</b> DEV-DAT-204 Data Quality, Contracts and Observability: contracts between producer and consumer teams, and monitoring for the pipelines you now build</li>
   </ul>
 </section>
 

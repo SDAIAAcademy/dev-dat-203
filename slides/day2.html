@@ -83,8 +83,8 @@ ORDER BY updated_at;</code></pre>
     <li>Logical decoding turns it into row changes a reader can use</li>
     <li>A replication slot is the reader's position in that log: a log sequence number</li>
   </ul>
-  <div class="callout note mt"><b>In the kit.</b> The payments database keeps a change journal with a position (<code>lsn</code>) and a transaction id for each change, written by the database itself, not by the service.</div>
-  <aside class="notes"><p>PostgreSQL's logical decoding page: a slot represents a stream of changes that can be replayed in the order they were made on the origin server. The kit's journal is written by triggers inside the database file; the service's code does not know it exists, which is the property that matters here.</p></aside>
+  <div class="callout note mt"><b>In the kit.</b> A stand-in for that log: a change journal with a position (<code>lsn</code>) and a transaction id for each change, written inside the database by its own triggers, never by the service.</div>
+  <aside class="notes"><p>PostgreSQL's logical decoding page: a slot represents a stream of changes that can be replayed in the order they were made on the origin server. The kit's journal is written by triggers inside the database file, which is how trigger-based capture works; here it stands in for the write-ahead log, read in commit order from a position as a slot would be. Say so plainly: the service's code does not know the journal exists, which is the property that matters here, and the reading side of the lab is what a log-based connector does.</p></aside>
 </section>
 
 <section class="slide" id="change-event" data-lo="LO3" data-minutes="3">
@@ -265,7 +265,7 @@ ORDER BY updated_at;</code></pre>
   <div class="kicker">Responsible use</div>
   <h2>The course's rule</h2>
   <blockquote class="lead">Change streams copy personal data as it changes, so participants mask personal fields at capture, propagate deletions downstream and set log retention to match the stated purpose.</blockquote>
-  <aside class="notes"><p>The responsible-use statement of the catalog entry, word for word. The national references are the Personal Data Protection Law (PDPL) and the NDMO Data Management and Personal Data Protection Standards; their addresses are in the README. The course does not quote their articles: read them with your data protection officer.</p></aside>
+  <aside class="notes"><p>The responsible-use statement of the catalog entry, word for word. The national references, read for this course: the Personal Data Protection Law (PDPL) limits the personal data collected to the minimum the purpose needs (Article 11), asks a controller that corrects or updates personal data to tell the other parties it was transferred to (Article 17), and has data destroyed once the purpose no longer needs it (Article 18). The NDMO Data Management and Personal Data Protection Standards ask for a storage and retention policy with retention periods and disposal rules (control DO.2.1) and list a right to erasure among the data subject's rights (control PDP.4.2). Masking at capture, carrying the erasure downstream and a retention set to the purpose are the engineering side of these; their legal reading is for your data protection officer. The addresses are in the README.</p></aside>
 </section>
 
 <section class="slide" id="mask-at-capture" data-lo="LO3" data-minutes="4">
@@ -315,7 +315,7 @@ ORDER BY updated_at;</code></pre>
   <h2>A full before image copies the old values again</h2>
   <p class="lead">With the full row in "before", every update re-publishes the previous contact details, the erased ones included.</p>
   <ul class="bullets">
-    <li>Key-only before images are the default of most databases</li>
+    <li>In PostgreSQL the default before image holds the key only; other databases differ, so check yours</li>
     <li>Ask for full before images only for tables without personal fields</li>
   </ul>
   <aside class="notes"><p>In PostgreSQL, REPLICA IDENTITY FULL makes the before image the whole old row; Debezium documents it for consumers that need old values. Useful for auditing a status column, harmful for a contact column.</p></aside>
@@ -445,5 +445,5 @@ COMMIT;</code></pre>
     <li>An outbox where you own the service: nothing lost, repeats recognisable</li>
   </ul>
   <div class="callout note mt"><b>Tomorrow.</b> Time: event time against arrival time, windows, watermarks and state. The windows labs are AI-off.</div>
-  <aside class="notes"><p>Check the graded 2.1 to 2.3 PASSes. Self-study tonight: the Day 3 reading in the README.</p></aside>
+  <aside class="notes"><p>Check the graded 2.1 to 2.3 PASSes. Self-study tonight, 30 minutes: the stretch task of one of today's labs, and the practice questions on Day 2.</p></aside>
 </section>

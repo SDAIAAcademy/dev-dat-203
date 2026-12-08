@@ -286,7 +286,7 @@
   <div class="kicker">Writing it safely</div>
   <h2>Write the new checkpoint beside the old one, then rename it over</h2>
   <p class="lead">A rename replaces a file whole: a crash leaves the old checkpoint or the new one, never half of each.</p>
-  <aside class="notes"><p>The same trick appears in the kit's table format on Day 4. On one file system, a rename is atomic on Linux, macOS and Windows for this purpose (Python's os.replace).</p></aside>
+  <aside class="notes"><p>The same trick appears in the kit's table format on Day 4. POSIX promises that a rename within one file system replaces the target atomically; on Windows, Python's os.replace is the closest equivalent and is what the kit uses. A killed process then leaves one whole file; a power cut needs a flush to disk as well, which the kit does not do.</p></aside>
 </section>
 
 <section class="slide" id="state-vs-effects" data-lo="LO4 LO5" data-minutes="3">
@@ -386,7 +386,7 @@
     <li>The table side is a versioned table, built from a changelog with event times</li>
     <li>The engine keeps the versions as state and expires them with the watermark</li>
   </ul>
-  <aside class="notes"><p>Flink SQL and Spark both have event-time joins against changing tables; check the version you run for the exact syntax and its limits. The lab writes the mechanism by hand so the syntax will read as familiar.</p></aside>
+  <aside class="notes"><p>Flink SQL calls it a temporal join, written FOR SYSTEM_TIME AS OF against a versioned table. Spark Structured Streaming offers stream-static joins and stream-stream joins bounded by watermarks; an as-of lookup there is built from those. Check the version you run for the exact syntax and its limits. The lab writes the mechanism by hand so the syntax will read as familiar.</p></aside>
 </section>
 
 <section class="slide" id="join-cost" data-lo="LO4" data-minutes="2">
@@ -426,5 +426,5 @@
     <li>Joins that pick the row's version by the question</li>
   </ul>
   <div class="callout note mt"><b>Tomorrow.</b> Effects outside the processor: sinks that never double count, dead letters, tables and views, and what freshness costs.</div>
-  <aside class="notes"><p>Check the graded 3.1 to 3.3 PASSes. Self-study tonight: the Day 4 reading in the README, and a first look at the capstone brief.</p></aside>
+  <aside class="notes"><p>Check the graded 3.1 to 3.3 PASSes. Self-study tonight, 30 minutes: the stretch task of one of today's labs and the practice questions on Day 3, then a first look at the capstone brief.</p></aside>
 </section>

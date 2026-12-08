@@ -53,7 +53,7 @@ uv run --project labs labs/kit/lab.py run 2.1</code></pre>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>Seed 203, 520 transactions and 88 wake-ups: the poller saw 124 authorised states against 329 in the journal, 0 deletes against 55, and its replica kept 35 rows deleted at the source. The log-based replica equals the table.</p>
+    <p>Seed 203, 521 transactions and 88 wake-ups: the poller saw 119 authorised states against 329 in the journal, 0 deletes against 55, and its replica kept 37 rows deleted at the source. The log-based replica equals the table.</p>
     <p>Traps: <code>&gt;=</code> instead of <code>&gt;</code> on <code>updated_at</code> (repeats, harmless here, a cost elsewhere); reading one page of the journal only. The third question leads to Session 2.3: a replication slot keeps the database's log until the connector confirms it, so a stopped connector fills the disk.</p>
   </details>
 </article>

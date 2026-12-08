@@ -53,7 +53,7 @@ cp ../dd203-labs/2.3/.env.example ../dd203-labs/2.3/.env</code></pre>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>Seed 203: 1,188 records compacted to 629; the erased customer's hashed contact appears twice before compaction and not at all after; no raw value anywhere. Masking at capture is the catalog's responsible-use statement in practice: the raw value never reaches the log, so there is nothing to purge downstream.</p>
+    <p>Seed 203: 1,190 records compacted to 629; the erased customer's hashed contact appears twice before compaction and not at all after; no raw value anywhere. Masking at capture is the catalog's responsible-use statement in practice: the raw value never reaches the log, so there is nothing to purge downstream.</p>
     <p>Traps: a plain SHA-256 of a phone number (a few million guesses reverse it); masking in the consumer (the log already holds the raw value); retention longer than the purpose "to be safe". A full before image (PostgreSQL's REPLICA IDENTITY FULL) would copy the old contact into the log on every update, the erasure included: say so when answering the third question. Keep segregation of duties in view: the data protection officer approves the purpose and the retention; the engineer configures them.</p>
   </details>
 </article>

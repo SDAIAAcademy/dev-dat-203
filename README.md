@@ -154,6 +154,9 @@ Change streams copy personal data as it changes, so participants mask personal f
 In the labs this is practised on the payments database (Lab 2.3 masks the contact fields at capture
 with a keyed hash, carries deletes downstream as tombstones and sets the topic's retention) and in
 the capstone, where no recipient contact may reach the table, the view, the reports or the logs.
+These practices are the engineering side of the PDPL's minimum-data, correction-notice and
+destruction rules (Articles 11, 17 and 18) and of the NDMO standards' retention policy and right
+to erasure (controls DO.2.1 and PDP.4.2).
 
 Only the course's synthetic data is ever given to an assistant. The rule follows section 3.5
 (Privacy and Security) of SDAIA's Generative AI Guidelines for Government, which limits generative
@@ -215,11 +218,13 @@ Apache Kafka, Debezium, Apache Flink, Spark, Iceberg or Delta Lake: the stand-in
 the container stack named in the prerequisites is not used by any lab. Times printed by the labs
 are measured on the computer that runs them.
 
-**Sources not read in this build.** The PDPL and the NDMO standards are cited by name and
-address only. Their text was not read in this build (the documents refused automated reading;
-the link check found both addresses answering, but the NDMO address was not opened to confirm it
-holds the standards), so no slide or lab quotes or paraphrases them. The masking, deletion and retention practices in the course follow the catalog entry's
-responsible-use statement and the GenAI guideline's section 3.5.
+**National references, read.** The three official files listed under the sources were opened on
+2026-12-08 at the addresses given (the NDMO address holds the Data Management and Personal Data
+Protection Standards, version 1.5). The Day 2 notes paraphrase only passages read there: the
+PDPL's Articles 11, 17 and 18 (minimum data for the purpose, notice of corrections to the parties
+the data was transferred to, destruction when the purpose ends) and the standards' controls DO.2.1
+(storage and retention policy) and PDP.4.2 (data subject rights, erasure among them). No text is
+copied from them, and their legal reading is left to a data protection officer.
 
 ## Prerequisites
 

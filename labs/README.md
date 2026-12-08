@@ -35,7 +35,7 @@ so that you write the mechanism the real tool hides:
 | Slot | In the kit | File |
 |---|---|---|
 | Distributed log | topics, partitions, offsets, consumer groups, retention, compaction with tombstones | `kit/eventlog.py` |
-| Change data capture | a payments database (SQLite) whose change journal is kept by the database itself | `kit/paydb.py` |
+| Change data capture | a payments database (SQLite) whose change journal is kept by the database layer with its own triggers, standing in for the write-ahead log that a connector reads through a replication slot; the payments service is never touched | `kit/paydb.py` |
 | Event schemas with a registry | Avro through fastavro, compatibility checked by schema resolution | `kit/registry.py` |
 | Stream processor | your own operators in each lab's `work.py` | |
 | Open table format | data files and a commit log, with idempotent commits, compaction and vacuum | `kit/tablefmt.py` |
@@ -77,5 +77,5 @@ All data is synthetic, made by `kit/casegen.py` from the seed: zones `Z01` to `Z
 `M-001`, couriers `C-0001`, customers `K-00001`, orders `O-000001`, payments `P-000001`, events
 `E-000001`, lockers `L-01` and parcels `PA-00001`. Event times are seconds from the start of the
 replay. Contact fields are codes such as `PHONE-K00412` and `k00412@example.invalid`; card tokens
-are `TOK-` and eight letters. There are no names, no phone numbers, no card numbers and no real
-places. The masking key of Lab 2.3, `dd203_demo_mask_key_not_a_secret`, is a course value.
+are `TOK-` and eight consonants and digits, with no vowel, so that no token spells a word. There
+are no names, no phone numbers, no card numbers and no real places. The masking key of Lab 2.3, `dd203_demo_mask_key_not_a_secret`, is a course value.

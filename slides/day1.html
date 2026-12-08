@@ -17,7 +17,7 @@
       <li>No container stack: the kit's stand-ins run in plain Python</li>
     </ul>
     <pre class="code" data-file="terminal"><code class="language-bash">uv --version
-git clone &lt;course repository&gt; dev-dat-203
+git clone https://github.com/SDAIAAcademy/dev-dat-203
 cd dev-dat-203
 git config core.longpaths true
 uv run --project labs labs/kit/lab.py list</code></pre>
@@ -424,7 +424,7 @@ uv run --project labs labs/kit/lab.py list</code></pre>
     <div class="card c-teal"><h4>BACKWARD</h4><p class="small mb0">Deploy the consumers with the new schema, then the producers. Until then, new consumers read old records with defaults.</p></div>
     <div class="card c-cyan"><h4>FORWARD</h4><p class="small mb0">Deploy the producers first: old consumers ignore the new fields they do not know.</p></div>
   </div>
-  <aside class="notes"><p>Ask: under BACKWARD, what breaks if a producer upgrades first and writes a new field without a default? Old consumers ignore it, so nothing; the risk is the other way, a field removed that old consumers need.</p></aside>
+  <aside class="notes"><p>Ask: under BACKWARD, what breaks if a producer upgrades first? A field it added (with a default, or BACKWARD would have refused it) is ignored by old consumers, so nothing. A field it removed is the risk: old consumers that need it, with no default of their own, cannot read the new records. That is why consumers go first.</p></aside>
 </section>
 
 <section class="slide" id="merchant-rename" data-lo="LO2" data-minutes="3">
@@ -466,6 +466,6 @@ uv run --project labs labs/kit/lab.py list</code></pre>
     <li>Groups that share partitions and repeat what was not committed</li>
     <li>Schemas that change without breaking readers, checked before use</li>
   </ul>
-  <div class="callout note mt"><b>Tomorrow.</b> The payments database's changes, captured from its log without touching its code. Self-study tonight, 30 minutes: the Day 2 reading in the README.</div>
+  <div class="callout note mt"><b>Tomorrow.</b> The payments database's changes, captured from its log without touching its code. Self-study tonight, 30 minutes: the stretch task of one of today's labs, and the practice questions on Day 1.</div>
   <aside class="notes"><p>Collect the seeds you issued and check that each graded participant's 1.2 to 1.4 checks passed, or note who will finish in self-study.</p></aside>
 </section>

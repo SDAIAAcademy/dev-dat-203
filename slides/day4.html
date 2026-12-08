@@ -120,12 +120,12 @@ COMMIT;</code></pre>
     <div class="opts">
       <div class="opt" data-why="The crash between the increment and the commit repeats the batch, which is counted again">Increment the counts, then commit the log offsets after each batch</div>
       <div class="opt" data-why="Repeats from the producer have offsets of their own, so they are counted again">Counts and offsets in one transaction, without recording event ids</div>
-      <div class="opt" data-why="A crash between the two transactions leaves ids recorded without counts, or the reverse">Event ids and counts in one transaction, offsets in the log afterwards</div>
+      <div class="opt" data-why="A crash after the counts and before the id file leaves counted events unrecorded, so the restart counts them again">Counts in one transaction, then the event ids appended to a file of seen ids</div>
       <div class="opt" data-ok>Event ids, counts and offsets all in one transaction</div>
     </div>
     <div class="callout tip why"><b>Why.</b> Event ids stop the producer's repeats; one transaction with the offsets stops a crash from applying half a batch or a batch twice.</div>
   </div>
-  <aside class="notes"><p>The third option is subtle: the ids alone already protect the counts, so it is exact for counts; it fails if anything else depends on the offsets, such as knowing where the results stop. Accept the discussion.</p></aside>
+  <aside class="notes"><p>The third option looks safe because it records ids, but the ids are written outside the counts' transaction: a crash between the two leaves events counted and not recorded, and the restart counts them again. Ask the room where exactly a kill would have to land for each of the three wrong designs to double count.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-1" data-auto="lab" data-lab="4.1">

@@ -9,7 +9,7 @@
     "en": "Streaming and Change Data Capture",
     "ar": "المعالجة التدفقية والتقاط تغيرات البيانات"
   },
-  "tagline": "REPLACE: one line under the title: what participants can do after the course",
+  "tagline": "Build an event pipeline that keeps each order's events in order, captures a database's changes, counts late events correctly, survives crashes without double counting and serves fresh views at a known cost",
   "description": "Participants build the event backbone of a fictional delivery company. They publish order and courier events to a partitioned log, capture changes from the payments database without touching its code, and process both streams with event-time windows, watermarks and keyed state. They make the pipeline survive crashes and duplicate deliveries without double counting, write results into an open table format and serve a low-latency view in streaming SQL. Generators replay synthetic events, some late, out of order or duplicated.",
   "track": "ai-engineering",
   "level": 200,
@@ -62,8 +62,8 @@
     }
   ],
   "case_study": {
-    "name": "REPLACE: the name of the fictional organisation every lab works on",
-    "summary": "REPLACE: two sentences on the case study and its synthetic data"
+    "name": "The same-day delivery company",
+    "summary": "A courier company in one unnamed city that collects parcels and documents from shops and offices and delivers them the same day, in zones Z01 to Z12. Every lab replays its synthetic events, generated from a seed: orders, courier shifts and deliveries, some late, out of order or sent twice; a payments database under load; and, in the capstone, a new source, its parcel lockers. Merchants, couriers, customers and lockers are codes, and people are roles."
   },
   "format": "intensive",
   "format_note": "Intensive: 4 teaching days and a capstone day, with guided pre-work and a tracked follow-up task",
@@ -79,290 +79,760 @@
     {
       "id": "day1",
       "kind": "day",
-      "title": "REPLACE: the theme of this unit, in a few words",
+      "title": "Logs, queues and events",
       "deck": "slides/day1.html",
       "sessions": [
         {
-          "title": "REPLACE: the title of Session 1",
+          "title": "Logs, queues and delivery guarantees",
+          "summary": "A queue forgets what it delivered; a log keeps it for every reader. Three guarantees, and what each costs",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Tell a queue from a log by what happens to a message after it is read",
+            "Say which delivery guarantee a consumer gets from the order of its two steps, process and commit",
+            "Choose a stream type and a guarantee for an integration need, and name its cost"
           ],
-          "lo": [],
+          "lo": [
+            "LO1"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "1.1",
-            "title": "REPLACE: what participants build in lab 1.1",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D1_1.html"
+            "title": "Addition: one stream as a queue and as a log",
+            "summary": "Send the same order events through a queue and a log, crash a consumer between its two steps, and fill the choice table for five integration needs",
+            "minutes": 30,
+            "href": "D1_1_queue_and_log.html",
+            "steps": [
+              {
+                "text": "Start the lab; run the given queue and log",
+                "minutes": 5
+              },
+              {
+                "text": "Write consume() in both commit orders",
+                "minutes": 10
+              },
+              {
+                "text": "Crash every 50 events; count what is lost and what is repeated",
+                "minutes": 5
+              },
+              {
+                "text": "Fill choices.json for the five needs",
+                "minutes": 7
+              },
+              {
+                "text": "Run the check",
+                "minutes": 3
+              }
+            ],
+            "stretch": "Add a sixth need from the case and argue its row with a neighbour"
           }
         },
         {
-          "title": "REPLACE: the title of Session 2",
+          "title": "Partitions, keys and offsets",
+          "summary": "The partition is the unit of order and of parallel work; the key decides which partition an event joins",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Pick a key that keeps each entity's events in order",
+            "Read a partition's offsets and say what retention removes",
+            "Spot a hot partition from the record counts"
           ],
-          "lo": [],
+          "lo": [
+            "LO2"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "1.2",
-            "title": "REPLACE: what participants build in lab 1.2",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D1_2.html"
+            "title": "Producers, partitions and consumer groups (part 1 of 3)",
+            "summary": "Produce the order and courier events with a key of your choice, compare three keyings for order and balance, and apply retention",
+            "minutes": 35,
+            "href": "D1_2_keys_and_partitions.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the producer and the topic settings",
+                "minutes": 5
+              },
+              {
+                "text": "Write key_for() and produce_all()",
+                "minutes": 12
+              },
+              {
+                "text": "Compare keying by order, by zone and with no key",
+                "minutes": 8
+              },
+              {
+                "text": "Apply retention at the end of the hour; read what is left",
+                "minutes": 5
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Find the busiest key and its partition: would more partitions help it?"
           }
         },
         {
-          "title": "REPLACE: the title of Session 3",
+          "title": "Consumer groups",
+          "summary": "A group shares the partitions among its members; committed offsets decide what a crash repeats",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Explain how a group shares partitions and what a rebalance moves",
+            "Commit offsets so that a member's crash repeats records rather than losing them",
+            "Read lag per partition and say what it means"
           ],
-          "lo": [],
+          "lo": [
+            "LO2"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "1.3",
-            "title": "REPLACE: what participants build in lab 1.3",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D1_3.html"
+            "title": "Producers, partitions and consumer groups (part 2 of 3)",
+            "summary": "Three consumer processes share the orders topic; one dies with records it has not committed; the other two take over and per-key order holds",
+            "minutes": 35,
+            "href": "D1_3_consumer_groups.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the group and offset calls",
+                "minutes": 5
+              },
+              {
+                "text": "Write consume_member()",
+                "minutes": 13
+              },
+              {
+                "text": "Run three members, then two after one dies",
+                "minutes": 7
+              },
+              {
+                "text": "Read the per-key order evidence and the lag",
+                "minutes": 5
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Make the member commit before it processes: what does the evidence show now?"
           }
         },
         {
-          "title": "REPLACE: the title of Session 4",
+          "title": "Event schemas and compatibility",
+          "summary": "A registry checks each new schema against the old ones, so producers and consumers can change at different times",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Register a schema and read records written with an older version",
+            "Say whether a change is backward, forward or fully compatible",
+            "Order the upgrade of producers and consumers for a compatibility mode"
           ],
-          "lo": [],
+          "lo": [
+            "LO2"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "1.4",
-            "title": "REPLACE: what participants build in lab 1.4",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D1_4.html"
+            "title": "Producers, partitions and consumer groups (part 3 of 3)",
+            "summary": "Register the courier event schema, evolve it with compatible changes, see the registry refuse a breaking proposal, and read old and new records with both readers",
+            "minutes": 35,
+            "href": "D1_4_schemas.html",
+            "steps": [
+              {
+                "text": "Start the lab; register v1 and read the proposal",
+                "minutes": 5
+              },
+              {
+                "text": "Write evolve(): v2 and v3",
+                "minutes": 14
+              },
+              {
+                "text": "Try the proposal; read the refusal",
+                "minutes": 6
+              },
+              {
+                "text": "Read old and new records with both readers",
+                "minutes": 5
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Set the subject to FULL and try your v3 again: what does it need?"
           }
         }
-      ]
+      ],
+      "subtitle": "Four sessions on the log: delivery guarantees, partitions and keys, consumer groups, and event schemas"
     },
     {
       "id": "day2",
       "kind": "day",
-      "title": "REPLACE: the theme of this unit, in a few words",
+      "title": "Change data capture",
       "deck": "slides/day2.html",
       "sessions": [
         {
-          "title": "REPLACE: the title of Session 1",
+          "title": "Log-based versus query-based capture",
+          "summary": "Polling sees the states that happen to be there when it looks; the database's log sees every change",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Show what polling on a timestamp column misses",
+            "Read a change event: operation, before, after, position and transaction",
+            "Explain what a replication slot holds back, and what that costs"
           ],
-          "lo": [],
+          "lo": [
+            "LO3"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "2.1",
-            "title": "REPLACE: what participants build in lab 2.1",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D2_1.html"
+            "title": "Capture changes from a payments database (part 1 of 3)",
+            "summary": "Run the payments service under load, capture it by polling and from its change journal, and count what polling never saw",
+            "minutes": 30,
+            "href": "D2_1_poll_or_log.html",
+            "steps": [
+              {
+                "text": "Start the lab; run the payments workload",
+                "minutes": 4
+              },
+              {
+                "text": "Write poll()",
+                "minutes": 8
+              },
+              {
+                "text": "Write read_log()",
+                "minutes": 10
+              },
+              {
+                "text": "Compare both captures with the truth",
+                "minutes": 5
+              },
+              {
+                "text": "Run the check",
+                "minutes": 3
+              }
+            ],
+            "stretch": "Poll twice as often: which misses remain, and why?"
           }
         },
         {
-          "title": "REPLACE: the title of Session 2",
+          "title": "Snapshots, deletes and schema changes",
+          "summary": "Start from a snapshot without a gap, carry deletes as tombstones and follow a column added mid-stream",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Take a snapshot and stream from its position with no gap and no overlap",
+            "Carry deletes downstream as tombstones",
+            "Apply a column added mid-stream in the replica"
           ],
-          "lo": [],
+          "lo": [
+            "LO3"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "2.2",
-            "title": "REPLACE: what participants build in lab 2.2",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D2_2.html"
+            "title": "Capture changes from a payments database (part 2 of 3)",
+            "summary": "Snapshot the payments table while it changes, stream from the position read before the snapshot, and replay into a replica whose checksum matches the source",
+            "minutes": 35,
+            "href": "D2_2_snapshot_and_replay.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the change event format",
+                "minutes": 4
+              },
+              {
+                "text": "Write snapshot_then_stream()",
+                "minutes": 13
+              },
+              {
+                "text": "Write replay() with deletes and the new column",
+                "minutes": 10
+              },
+              {
+                "text": "Compare the checksums",
+                "minutes": 3
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Read the position after the snapshot instead of before: which changes go missing?"
           }
         },
         {
-          "title": "REPLACE: the title of Session 3",
+          "title": "Personal data in change streams",
+          "summary": "A change stream copies personal data as it changes: mask at capture, propagate erasure, keep the log only as long as the purpose needs",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Mask personal fields at capture with a keyed hash",
+            "Propagate an erasure downstream through a compacted topic",
+            "Set topic retention to match the stated purpose"
           ],
-          "lo": [],
+          "lo": [
+            "LO3"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "2.3",
-            "title": "REPLACE: what participants build in lab 2.3",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D2_3.html"
+            "title": "Capture changes from a payments database (part 3 of 3)",
+            "summary": "Mask payer contacts and drop card tokens at capture, carry the erasure request downstream, and set compaction and retention so the old values leave the log",
+            "minutes": 35,
+            "href": "D2_3_personal_data.html",
+            "steps": [
+              {
+                "text": "Start the lab; create .env from the example; read the erasure request",
+                "minutes": 4
+              },
+              {
+                "text": "Write mask()",
+                "minutes": 10
+              },
+              {
+                "text": "Write configure_topic()",
+                "minutes": 8
+              },
+              {
+                "text": "Run capture and compaction; read the evidence",
+                "minutes": 8
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Plan a rotation of the masking key: what happens to joins on the masked field?"
           }
         },
         {
-          "title": "REPLACE: the title of Session 4",
+          "title": "The outbox pattern",
+          "summary": "Write the order and its event in one transaction, and let a relay publish the event",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Explain the dual-write problem",
+            "Write a row and its event in one database transaction",
+            "Relay outbox rows at least once and say what consumers must do about repeats"
           ],
-          "lo": [],
+          "lo": [
+            "LO3"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "2.4",
-            "title": "REPLACE: what participants build in lab 2.4",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D2_4.html"
+            "title": "Addition: an outbox for order events",
+            "summary": "Place orders with a dual write and with an outbox, crash between the steps, and count lost and repeated events",
+            "minutes": 35,
+            "href": "D2_4_outbox.html",
+            "steps": [
+              {
+                "text": "Start the lab; run the given dual write with crashes",
+                "minutes": 5
+              },
+              {
+                "text": "Write place_order_with_outbox()",
+                "minutes": 10
+              },
+              {
+                "text": "Write relay_once()",
+                "minutes": 10
+              },
+              {
+                "text": "Compare the two runs",
+                "minutes": 5
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Make the consumer skip outbox ids it has seen, and show the repeats vanish"
           }
         }
-      ]
+      ],
+      "subtitle": "Capture a payments database's changes from its log: deletes, snapshots, schema changes, personal data and the outbox"
     },
     {
       "id": "day3",
       "kind": "day",
-      "title": "REPLACE: the theme of this unit, in a few words",
+      "title": "State and time",
       "deck": "slides/day3.html",
       "sessions": [
         {
-          "title": "REPLACE: the title of Session 1",
+          "title": "Event time and windows",
+          "summary": "Count by when things happened, not by when the platform heard of them",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Tell event time from processing time on a timeline",
+            "Assign events to tumbling, sliding and session windows",
+            "Predict a windowed count before running it"
           ],
-          "lo": [],
+          "lo": [
+            "LO4"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "3.1",
-            "title": "REPLACE: what participants build in lab 3.1",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D3_1.html"
+            "title": "Windows and watermarks on late events (AI-off) (part 1 of 3)",
+            "summary": "On paper first: predict per-zone counts for an eight-event timeline in event time and in processing time; then write the window functions and compare",
+            "minutes": 30,
+            "href": "D3_1_event_time.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the timeline",
+                "minutes": 3
+              },
+              {
+                "text": "Predict both tables on paper",
+                "minutes": 9
+              },
+              {
+                "text": "Write window_start() and count_by_event_time()",
+                "minutes": 10
+              },
+              {
+                "text": "Run predict; compare with your paper",
+                "minutes": 5
+              },
+              {
+                "text": "Run the check",
+                "minutes": 3
+              }
+            ],
+            "stretch": "Predict again with 10-minute windows that slide every 5 minutes"
           }
         },
         {
-          "title": "REPLACE: the title of Session 2",
+          "title": "Watermarks and late data",
+          "summary": "A watermark says when a window may close; allowed lateness and a side output decide what happens after",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Compute a watermark from a bound on disorder",
+            "Send events later than the allowed lateness to a side output",
+            "State a tolerance and compare a streaming result with a batch recomputation"
           ],
-          "lo": [],
+          "lo": [
+            "LO4"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "3.2",
-            "title": "REPLACE: what participants build in lab 3.2",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D3_2.html"
+            "title": "Windows and watermarks on late events (AI-off) (part 2 of 3)",
+            "summary": "Count deliveries per zone in 5-minute windows with a watermark and allowed lateness, and tune both until the result is within the stated tolerance of the batch recomputation",
+            "minutes": 35,
+            "href": "D3_2_watermarks.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the tolerance and the harness",
+                "minutes": 3
+              },
+              {
+                "text": "Write watermark() and on_event()",
+                "minutes": 15
+              },
+              {
+                "text": "Run with the defaults; read what is missing and the side output",
+                "minutes": 5
+              },
+              {
+                "text": "Tune the bound and the lateness until within tolerance",
+                "minutes": 7
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Count the extra emits each minute of lateness costs"
           }
         },
         {
-          "title": "REPLACE: the title of Session 3",
+          "title": "Keyed state and checkpoints",
+          "summary": "State per key makes a stream remember; a checkpoint saves the state and the positions together",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Keep per-key state and say how it grows",
+            "Take a checkpoint of state and positions together",
+            "Restore after a crash with nothing lost and nothing repeated"
           ],
-          "lo": [],
+          "lo": [
+            "LO4"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "3.3",
-            "title": "REPLACE: what participants build in lab 3.3",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D3_3.html"
+            "title": "Windows and watermarks on late events (AI-off) (part 3 of 3)",
+            "summary": "Keep per-courier state across the replay, checkpoint state with positions, crash, restore and prove the results equal an uninterrupted run",
+            "minutes": 35,
+            "href": "D3_3_state_and_checkpoints.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the state the job keeps",
+                "minutes": 4
+              },
+              {
+                "text": "Write update()",
+                "minutes": 10
+              },
+              {
+                "text": "Write take_checkpoint() and restore()",
+                "minutes": 10
+              },
+              {
+                "text": "Crash, restore and compare checksums",
+                "minutes": 6
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Checkpoint the state without the position: show the double count it causes"
           }
         },
         {
-          "title": "REPLACE: the title of Session 4",
+          "title": "Joining streams with tables",
+          "summary": "A table is a changelog by key: join each event with the row as it was when the event happened",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Treat a table as a changelog keyed by its primary key",
+            "Join each event with the row as it was at the event's time",
+            "Say when the latest value is the right join and when it is wrong"
           ],
-          "lo": [],
+          "lo": [
+            "LO3",
+            "LO4"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "3.4",
-            "title": "REPLACE: what participants build in lab 3.4",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D3_4.html"
+            "title": "Addition: enrich deliveries with the payment status",
+            "summary": "Enrich each delivery with the payment status as of its event time and with the latest status, and count where the two disagree",
+            "minutes": 35,
+            "href": "D3_4_stream_table_join.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the payment changes",
+                "minutes": 4
+              },
+              {
+                "text": "Write status_as_of()",
+                "minutes": 12
+              },
+              {
+                "text": "Write status_latest()",
+                "minutes": 6
+              },
+              {
+                "text": "Compare the two enrichments",
+                "minutes": 8
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "List the deliveries made while their payment had failed, and say who should hear of them"
           }
         }
-      ]
+      ],
+      "subtitle": "Event time, windows, watermarks, keyed state and checkpoints, and joins with tables; the window labs are AI-off"
     },
     {
       "id": "day4",
       "kind": "day",
-      "title": "REPLACE: the theme of this unit, in a few words",
+      "title": "Correctness, tables and views",
       "deck": "slides/day4.html",
       "sessions": [
         {
-          "title": "REPLACE: the title of Session 1",
+          "title": "End-to-end guarantees and idempotent sinks",
+          "summary": "What must happen once is the effect, not the delivery: an idempotent sink, or results and offsets in one transaction",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Say why the guarantee that matters is about effects, not deliveries",
+            "Make a sink idempotent with a record of what it has counted",
+            "Store offsets with the results in one transaction"
           ],
-          "lo": [],
+          "lo": [
+            "LO5"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "4.1",
-            "title": "REPLACE: what participants build in lab 4.1",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D4_1.html"
+            "title": "Crash, restart and prove there is no double counting (part 1 of 2)",
+            "summary": "A processor that dies mid-batch counts deliveries per zone; make it write counts, counted ids and offsets in one transaction and show it never counts twice",
+            "minutes": 30,
+            "href": "D4_1_idempotent_sink.html",
+            "steps": [
+              {
+                "text": "Start the lab; run the given processor; read its totals",
+                "minutes": 4
+              },
+              {
+                "text": "Write transactional_batch()",
+                "minutes": 12
+              },
+              {
+                "text": "Write transactional_position()",
+                "minutes": 4
+              },
+              {
+                "text": "Compare totals per zone with the distinct events",
+                "minutes": 5
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Drop the counted table and keep only the offsets in the transaction: still exact?"
           }
         },
         {
-          "title": "REPLACE: the title of Session 2",
+          "title": "Lag, back-pressure, dead letters and replays",
+          "summary": "Keep the pipeline moving: watch lag, slow the source down, set aside what cannot be read, and replay from offsets",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Read lag and say when back-pressure is needed",
+            "Send a record that cannot be parsed to a dead-letter topic",
+            "Recover a loader killed at any moment with nothing lost or repeated"
           ],
-          "lo": [],
+          "lo": [
+            "LO5"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "4.2",
-            "title": "REPLACE: what participants build in lab 4.2",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D4_2.html"
+            "title": "Crash, restart and prove there is no double counting (part 2 of 2)",
+            "summary": "Kill the table loader, restart it, let the producer send records again, and prove with counts, checksums and the run log that the table holds each event once",
+            "minutes": 35,
+            "href": "D4_2_kill_and_recover.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the loader and the run log",
+                "minutes": 4
+              },
+              {
+                "text": "Write load_batch()",
+                "minutes": 12
+              },
+              {
+                "text": "Kill it with chaos; restart it",
+                "minutes": 7
+              },
+              {
+                "text": "Redeliver, run again, read the status",
+                "minutes": 7
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Kill it ten times at random moments: does the checksum ever differ?"
           }
         },
         {
-          "title": "REPLACE: the title of Session 3",
+          "title": "Streams into open table formats",
+          "summary": "A micro-batch becomes a table commit: readers see all of it or none; small files are the price of freshness",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Commit a micro-batch to a table so that readers see all of it or none",
+            "Trade the commit interval against freshness and small files",
+            "Compact small files without changing what readers see"
           ],
-          "lo": [],
+          "lo": [
+            "LO5"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "4.3",
-            "title": "REPLACE: what participants build in lab 4.3",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D4_3.html"
+            "title": "Stream into a table and serve a low-latency view (part 1 of 2)",
+            "summary": "Stream deliveries into the table at three commit intervals, measure freshness and files, compact, and prove the rows and the older version are unchanged",
+            "minutes": 35,
+            "href": "D4_3_table_commits.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the table format",
+                "minutes": 4
+              },
+              {
+                "text": "Write micro_batches()",
+                "minutes": 12
+              },
+              {
+                "text": "Compare the three intervals",
+                "minutes": 7
+              },
+              {
+                "text": "Write compact_and_verify()",
+                "minutes": 7
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Vacuum the orphan file of a writer killed before its commit"
           }
         },
         {
-          "title": "REPLACE: the title of Session 4",
+          "title": "Views, latency budgets and running cost",
+          "summary": "Keep a view up to date from each commit, measure what freshness costs, and choose streaming, micro-batch or batch per request",
           "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
+            "Maintain a view incrementally and check it against a full recomputation",
+            "Measure freshness, work per commit and running cost",
+            "Choose streaming, micro-batch or batch for a request and defend it with numbers"
           ],
-          "lo": [],
+          "lo": [
+            "LO6"
+          ],
+          "minutes": 60,
           "lab": {
             "id": "4.4",
-            "title": "REPLACE: what participants build in lab 4.4",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D4_4.html"
+            "title": "Stream into a table and serve a low-latency view (part 2 of 2)",
+            "summary": "Keep the dispatch screen's view up to date from each commit, check it against the full SQL, measure the cost of each mode, and write a decision record for three requests",
+            "minutes": 35,
+            "href": "D4_4_views_and_cost.html",
+            "steps": [
+              {
+                "text": "Start the lab; read the three requests",
+                "minutes": 3
+              },
+              {
+                "text": "Write apply_increment()",
+                "minutes": 8
+              },
+              {
+                "text": "Run; read the timings and the cost",
+                "minutes": 6
+              },
+              {
+                "text": "Write decision.md",
+                "minutes": 13
+              },
+              {
+                "text": "Run the check",
+                "minutes": 5
+              }
+            ],
+            "stretch": "Price R1 again with a 60-second budget: what would you change?"
           }
         }
-      ]
+      ],
+      "subtitle": "Effects exactly once through crashes, dead letters and replays; streaming into a table; views, latency and cost"
     },
     {
       "id": "capstone",
       "kind": "capstone",
-      "title": "Capstone project presentations",
+      "title": "Capstone: the parcel lockers, defended with a live kill",
       "deck": "slides/capstone.html",
-      "subtitle": "REPLACE: the catalog gives 10 minutes for each presentation and nothing about questions; decide whether the questions are inside those minutes, set capstone.talk_minutes and capstone.qa_minutes in course.json and the timers of the now-presenting slide, and remove this line"
+      "subtitle": "For each participant: six minutes of talk, during which the assessor kills a processor and the participant shows and explains the recovery, then four minutes of questions"
     }
   ],
   "capstone": {
     "summary": "A streaming pipeline for a new event source with a replay-based correctness suite, latency and cost measurements and a decision record, defended in ten minutes",
-    "submission": "REPLACE: what participants submit and how: a public repository link, or a shared folder for a course without code",
-    "talk_minutes": 10,
+    "submission": "Individual. A public GitHub repository link holding the parcel-locker pipeline built from the capstone starter on the seed the trainer issues: the loader and its live view, the reports of requests C2 and C3, the correctness suite with its last run, the measurements, the run log with at least one kill and its recovery, and the decision record for C1 to C3, with the history kept. On the capstone day: six minutes of talk, during which the assessor kills a processor and the participant shows and explains the recovery, then four minutes of questions.",
+    "talk_minutes": 6,
+    "qa_minutes": 4,
     "rubric": [
       {
-        "criterion": "REPLACE: rubric criterion 1 and its weight (the weights add up to 100)",
+        "criterion": "Correctness suite: at least five replay-based tests, crashes at the worst moments among them, that pass on the trainer's seed and would fail on a loader or view that loses or repeats",
+        "weight": 30
+      },
+      {
+        "criterion": "Recovery: after the assessor's kill the pipeline restarts, and the participant shows with counts, checksums and the run log that nothing was lost or counted twice, and explains why",
         "weight": 25
       },
       {
-        "criterion": "REPLACE: rubric criterion 2 and its weight (the weights add up to 100)",
-        "weight": 25
+        "criterion": "Latency and cost: freshness and work per commit measured on the replay, and running cost per day stated with its assumptions",
+        "weight": 15
       },
       {
-        "criterion": "REPLACE: rubric criterion 3 and its weight (the weights add up to 100)",
+        "criterion": "Decision record: a choice for each of C1 to C3 backed by the measured numbers, with what would change it and who proposes and who approves",
         "weight": 20
       },
       {
-        "criterion": "REPLACE: rubric criterion 4 and its weight (the weights add up to 100)",
-        "weight": 20
-      },
-      {
-        "criterion": "REPLACE: rubric criterion 5 and its weight (the weights add up to 100)",
+        "criterion": "Responsible handling: no recipient contact in the table, the view, the reports or the logs; only the fields the requests need are kept; only Public data given to an assistant",
         "weight": 10
       }
     ]
@@ -412,6 +882,98 @@
       "examples": [
         "Docker Compose",
         "Podman"
+      ]
+    }
+  ],
+  "checks": {
+    "sessions_per_day": 4,
+    "session_lab": true,
+    "lab_minutes": null
+  },
+  "sources": [
+    {
+      "group": "Logs, queues and schemas",
+      "items": [
+        {
+          "title": "Apache Kafka 4.4 documentation: design (delivery semantics, idempotent producer, log compaction)",
+          "url": "https://kafka.apache.org/44/design/design/"
+        },
+        {
+          "title": "Apache Avro 1.12.0 specification: schema resolution",
+          "url": "https://avro.apache.org/docs/1.12.0/specification/"
+        },
+        {
+          "title": "Confluent documentation: schema evolution and compatibility",
+          "url": "https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html"
+        },
+        {
+          "title": "fastavro documentation: reader (schemaless_reader with a reader schema)",
+          "url": "https://fastavro.readthedocs.io/en/latest/reader.html"
+        }
+      ]
+    },
+    {
+      "group": "Change data capture",
+      "items": [
+        {
+          "title": "Debezium documentation: connector for PostgreSQL (change events, snapshots, tombstones)",
+          "url": "https://debezium.io/documentation/reference/stable/connectors/postgresql.html"
+        },
+        {
+          "title": "Debezium documentation: outbox event router",
+          "url": "https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html"
+        },
+        {
+          "title": "PostgreSQL documentation: logical decoding concepts (replication slots)",
+          "url": "https://www.postgresql.org/docs/current/logicaldecoding-explanation.html"
+        }
+      ]
+    },
+    {
+      "group": "Stream processing",
+      "items": [
+        {
+          "title": "Apache Flink documentation: timely stream processing (event time and watermarks)",
+          "url": "https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/"
+        },
+        {
+          "title": "Apache Flink documentation: stateful stream processing (keyed state and checkpoints)",
+          "url": "https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/stateful-stream-processing/"
+        },
+        {
+          "title": "Apache Spark documentation: Structured Streaming APIs (watermarks, output modes, foreachBatch)",
+          "url": "https://spark.apache.org/docs/latest/streaming/apis-on-dataframes-and-datasets.html"
+        }
+      ]
+    },
+    {
+      "group": "Open table formats",
+      "items": [
+        {
+          "title": "Delta Lake documentation: table streaming reads and writes (idempotent writes with txnAppId and txnVersion)",
+          "url": "https://docs.delta.io/delta-streaming/"
+        },
+        {
+          "title": "Apache Iceberg documentation: maintenance (compaction, expiring snapshots)",
+          "url": "https://iceberg.apache.org/docs/latest/maintenance/"
+        }
+      ]
+    },
+    {
+      "group": "National references",
+      "items": [
+        {
+          "title": "Personal Data Protection Law (PDPL)",
+          "url": "https://sdaia.gov.sa/en/SDAIA/about/Documents/PersonalDataProtectionLaw.pdf"
+        },
+        {
+          "title": "NDMO Data Management and Personal Data Protection Standards",
+          "url": "https://sdaia.gov.sa/en/SDAIA/about/Documents/DataManagementPersonalDataProtectionStandards.pdf"
+        },
+        {
+          "title": "SDAIA: Generative Artificial Intelligence Guidelines for Government (2025), section 3.5 Privacy and Security",
+          "url": "https://sdaia.gov.sa/en/SDAIA/about/Files/GenAIGuidelinesForGovernmentENCompressed.pdf"
+        }
       ]
     }
   ]

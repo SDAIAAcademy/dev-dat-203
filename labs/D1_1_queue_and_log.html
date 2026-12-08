@@ -1,0 +1,60 @@
+<article class="lab" data-lab="1.1">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>The same order events sent through a queue and through a log, with two readers each; a consumer that crashes between its two steps, run in both orders; and a choice table for five integration needs of the delivery company, each with a stream shape, a guarantee and the reason.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The course folder, with uv installed (the setup check of Session 1)</li>
+    <li>An editor and a terminal open in the course folder</li>
+    <li>AI policy: <b>tutor</b>. An assistant may explain an idea; it does not write your code or your choices</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab and run the given queue and log <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 1.1
+uv run --project labs labs/kit/lab.py run 1.1</code></pre>
+    <p>The lab's folder is <code>dd203-labs/1.1</code> beside the course folder. The run stops at Part 2 with <code>not written yet: consume() in work.py</code>; Part 1 has already printed how many events each reader saw through each shape.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write consume() in both commit orders <span class="min">10 min</span></h3>
+    <p>Open <code>dd203-labs/1.1/work.py</code>. A consumer has two steps for each record: handle it, and commit the next offset. <code>consume()</code> takes the mode: <code>at_most_once</code> commits first, <code>at_least_once</code> handles first. Nothing else changes between the two.</p>
+  </div>
+
+  <div class="step">
+    <h3>Crash every 50 events; count what is lost and what is repeated <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 1.1</code></pre>
+    <p>The harness kills the consumer between its two steps on every 50th event and restarts it from the last committed offset. Read the Part 2 table: which mode loses events, which handles some twice, and why the counts are what they are.</p>
+  </div>
+
+  <div class="step">
+    <h3>Fill choices.json for the five needs <span class="min">7 min</span></h3>
+    <p>For each need N1 to N5: <code>shape</code> is <code>log</code> or <code>queue</code>; <code>guarantee</code> is <code>at-most-once</code>, <code>at-least-once</code> or <code>exactly-once-effect</code>; <code>why</code> is one sentence naming what the choice costs.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 1.1</code></pre>
+    <p>The check looks for the evidence of both modes and five complete rows. It does not mark your choices: the trainer compares them with the reference in the debrief.</p>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Add a sixth need from the case and argue its row with a neighbour.</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Through the queue, why did the two readers together see each event once, and through the log each reader see all of them?</li>
+    <li>In which mode does a crash lose an event, and where exactly in <code>consume()</code> does it happen?</li>
+    <li>Which need could tolerate losing an event, and what would it cost to guarantee none is lost?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Seed 203: the queue gives 300 events to each reader (600 together, each once); the log gives all 600 to each. At most once: 12 crashes, 12 events lost, none twice. At least once: 12 crashes, none lost, 12 handled twice.</p>
+    <p>Reference choices in <code>labs/solutions/1_1/choices.json</code>: N1 log, at-least-once; N2 queue, at-least-once; N3 log, at-most-once; N4 log, exactly-once-effect; N5 queue, at-least-once. The outcome's bar is four of five; N2 and N5 are often argued as logs, which is defensible if the reason names consumer groups; N4 as "exactly once" without saying that it is the effect, made by an idempotent sink, is the trap.</p>
+  </details>
+</article>

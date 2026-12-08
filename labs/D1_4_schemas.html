@@ -1,0 +1,59 @@
+<article class="lab" data-lab="1.4">
+  <div class="box goal">
+    <h3>Goal</h3>
+    <p>The courier event schema registered, evolved twice under the BACKWARD rule, a breaking proposal refused with the registry's reason, and every record, written with version 1 or 2, read by an old consumer and a new one.</p>
+  </div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>The kit's registry, which checks compatibility by resolving schemas with Avro (fastavro) on sample records</li>
+    <li>In the lab's <code>schemas/</code>: version 1 and the fleet team's proposal</li>
+    <li>AI policy: <b>tutor</b>. Graded with Labs 1.2 and 1.3: start with your seed</li>
+  </ul>
+
+  <div class="step">
+    <h3>Start the lab; register v1 and read the proposal <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 1.4 --seed N
+uv run --project labs labs/kit/lab.py run 1.4</code></pre>
+    <p>The run registers v1 and stops at <code>evolve()</code>. Open <code>schemas/courier_event.proposal.avsc</code>: what does it change, and which of its changes would break a reader?</p>
+  </div>
+
+  <div class="step">
+    <h3>Write evolve(): v2 and v3 <span class="min">14 min</span></h3>
+    <p>Write <code>schemas/courier_event.v2.avsc</code>, which adds the vehicle, and <code>v3</code>, the proposal made compatible: what the fleet team wants, without breaking a consumer still on an older version. Then <code>evolve()</code> registers v2, tries the proposal as it is, and registers v3.</p>
+  </div>
+
+  <div class="step">
+    <h3>Try the proposal; read the refusal <span class="min">6 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 1.4</code></pre>
+    <p>The registry raises <code>Incompatible</code> with Avro's reason. Write the reason in your own words: which reader, which writer, which field.</p>
+  </div>
+
+  <div class="step">
+    <h3>Read old and new records with both readers <span class="min">5 min</span></h3>
+    <p>The run publishes half the courier events with v1 and half with v2, then reads them all with a consumer on v1 and one on v3. Both must read every record; look at what the v3 reader shows for a field the writer did not have.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 1.4</code></pre>
+  </div>
+
+  <div class="step stretch">
+    <h3>✱ Stretch</h3>
+    <p>Set the subject to FULL and try your v3 again: what does it need?</p>
+  </div>
+
+  <h2>Check yourself</h2>
+  <ol class="checks">
+    <li>Under BACKWARD, who is upgraded first, producers or consumers, and why?</li>
+    <li>Why is a rename never compatible in either direction, and how did your v3 get the new name in anyway?</li>
+    <li>What does the record carry so that a reader knows which schema wrote it?</li>
+  </ol>
+
+  <details class="instructor">
+    <summary>For the trainer</summary>
+    <p>Reference: <code>labs/solutions/1_4/</code>. v2 adds <code>vehicle</code> with the default <code>"unknown"</code>; v3 keeps <code>zone</code> and adds <code>zone_code</code> with the default <code>""</code>. Seed 203: ids 1, 2 and 3; the proposal refused with "No default value for field zone_code"; both readers read 1,056 records; 528 show the vehicle as unknown (the v1 half).</p>
+    <p>Traps: a default that is not of the field's type (Avro rejects it); reading v1 records with the v3 reader by passing only one schema to fastavro (the writer's schema is needed too: the record's schema id finds it). Stretch: under FULL, v3 must also be readable by v2 readers, which it is because both added fields have defaults.</p>
+  </details>
+</article>

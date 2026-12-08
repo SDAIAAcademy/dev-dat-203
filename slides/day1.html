@@ -1,158 +1,471 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<section class="slide title" id="title" data-auto="title" data-minutes="1">
+  <aside class="notes"><p>Welcome the room and introduce yourself. Ask who has seen a dashboard count something twice after an outage, or miss a change that a nightly export never saw. This course is about making those failures impossible to miss and then impossible to happen.</p><p>Rhythm of each day: four one-hour sessions, each 25 or 30 minutes of ideas and a lab of 30 or 35 minutes. Breaks are yours to call (press B).</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1">
+  <aside class="notes"><p>Today is the log itself: what it keeps, how keys and partitions keep order, how a group of consumers shares the work, and how schemas change without breaking readers. Day 2 captures a database's changes into the log; Day 3 adds time and state; Day 4 makes the whole pipeline exact through crashes and lands it in a table and a view.</p></aside>
+</section>
+
+<section class="slide" id="setup-check" data-minutes="3">
+  <div class="kicker">Before the first lab</div>
+  <h2>Two tools, and one command that proves they work</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li><b>uv</b> runs Python and installs the one library the labs use</li>
+      <li><b>git</b> fetches the course and keeps your capstone's history</li>
+      <li>An editor with a terminal beside it, open in the course folder</li>
+      <li>No container stack: the kit's stand-ins run in plain Python</li>
+    </ul>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv --version
+git clone &lt;course repository&gt; dev-dat-203
+cd dev-dat-203
+git config core.longpaths true
+uv run --project labs labs/kit/lab.py list</code></pre>
+  </div>
+  <div class="callout tip mt"><b>Proof.</b> <code>lab.py list</code> prints sixteen labs and the capstone starter. Every lab starts from its own supplied state, so a lab you miss never blocks the next one.</div>
+  <aside class="notes"><p>Do this before Session 1 ends. The kit writes lab folders into <code>dd203-labs</code> beside the course folder; set <code>DD203_WS</code> to put them elsewhere. The first run downloads fastavro (about a megabyte); behind a proxy, set the proxy variables first.</p><p>Say why there is no container stack: the kit has a partitioned log, a payments database with a change journal and a table format with a commit log, each small enough to read in one sitting. Every slide maps them to the real tools of the catalog's slots. The prerequisite about containers still matters for work after the course.</p></aside>
+</section>
 
 <!-- Session 1 -->
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="the-case" data-lo="LO1" data-minutes="3">
+  <div class="kicker">The case</div>
+  <h2>A same-day delivery company runs on events</h2>
   <div class="cols cols-2">
     <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+      <li>Shops and offices order a pickup; a courier collects and delivers it the same day, in zones Z01 to Z12</li>
+      <li>Every step is an event: order created, courier assigned, picked up, delivered, cancelled</li>
+      <li>A separate payments database authorises, captures and refunds</li>
+      <li>The dispatch screen, billing and analytics all need these events, fresh and exact</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>What goes wrong today</h4><p class="small mb0">A nightly export misses refunds made and reversed in the same day; the dispatch screen counts a delivery twice after a restart; a late event lands in the wrong hour.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <div class="callout note mt"><b>All synthetic.</b> Merchants, couriers, customers and lockers are codes such as <code>M-003</code> or <code>C-0042</code>; people are roles; the city has no name.</div>
+  <aside class="notes"><p>Every lab replays events generated from a seed: about 1,200 orders and 60 couriers in an hour, some late, some out of order, some sent twice. The trainer issues a seed per participant for the graded labs.</p><p>Say plainly that the company, its data and its problems are invented.</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="events-are-facts" data-lo="LO1" data-minutes="2">
+  <div class="kicker">Events</div>
+  <h2>An event is a fact that already happened, with the time it happened</h2>
+  <div class="cols cols-2">
+    <pre class="code" data-file="an event"><code class="language-json">{"event_id": "E-000731",
+ "type": "picked_up",
+ "order_id": "O-000214",
+ "courier_id": "C-0042",
+ "zone": "Z05",
+ "event_time": 1260}</code></pre>
+    <ul class="bullets">
+      <li>Named in the past tense; never changed after it is written</li>
+      <li>An id of its own, so a repeat can be recognised</li>
+      <li>The time it happened, which is not the time it arrives</li>
+    </ul>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Event time here is seconds from the start of the replay, so no clock and no time zone get in the way. The event id matters from Session 1 on: without it there is no way to tell a repeat from a second delivery.</p></aside>
+</section>
+
+<section class="slide" id="queue-or-log" data-lo="LO1" data-minutes="3">
+  <div class="kicker">Two shapes</div>
+  <h2>A queue hands each message to one worker; a log keeps every event for every reader</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>Queue</h4><p class="small mb0">A message is removed once a worker acknowledges it. Workers share the load; a reader that arrives later sees only what is left. Good for tasks.</p></div>
+    <div class="card c-teal"><h4>Log</h4><p class="small mb0">Events are appended and kept for a retention period. Each reader keeps its own position and can read again from any kept offset. Good for facts many systems need.</p></div>
+  </div>
+  <p class="lead mt">The question to ask: will a second reader, or the same reader next month, need what was already read?</p>
+  <aside class="notes"><p>Kafka is a log; consumer groups give it queue-like sharing within one group, while other groups still read everything. Classic brokers with acknowledgement and deletion are queues. Lab 1.1 sends the same events through both shapes with two readers each.</p></aside>
+</section>
+
+<section class="slide" id="three-guarantees" data-lo="LO1" data-minutes="3">
+  <div class="kicker">Delivery guarantees</div>
+  <h2>Three guarantees, named by what a crash can do</h2>
+  <div class="cols cols-3">
+    <div class="card c-amber"><h4>At most once</h4><p class="small mb0">A crash can lose a message; nothing is handled twice.</p></div>
+    <div class="card c-cyan"><h4>At least once</h4><p class="small mb0">A crash can repeat a message; nothing is lost. Kafka's default.</p></div>
+    <div class="card c-teal"><h4>Exactly once, as an effect</h4><p class="small mb0">Messages may still repeat, but the result counts each once: the sink recognises repeats or commits with its position.</p></div>
+  </div>
+  <aside class="notes"><p>The Kafka design document describes the three semantics and says that by default Kafka guarantees at-least-once delivery. "Exactly once" in this course always means the effect: the count, the charge, the row. Delivery over a network can repeat; Day 4 makes the effect exact anyway.</p></aside>
+</section>
+
+<section class="slide" id="commit-order" data-lo="LO1" data-minutes="3">
+  <div class="kicker">Where the guarantee comes from</div>
+  <h2>The order of two steps decides the guarantee: handle, and record your position</h2>
+  <div class="cols cols-2">
+    <div class="card c-amber"><h4>Commit first, then send</h4><p class="small mb0">A notification sender with ten messages dies between the steps on the fourth. It restarts after message 4: message 4 is never sent.</p></div>
+    <div class="card c-cyan"><h4>Send first, then commit</h4><p class="small mb0">Same crash. It restarts at message 4 and sends it again: eleven sends, message 4 twice, none lost.</p></div>
+  </div>
+  <div class="callout tip mt"><b>The cost.</b> At most once costs data; at least once costs repeats that someone downstream must absorb.</div>
+  <aside class="notes"><p>The counts come from <code>labs/_tools/slide_numbers.py</code> (the notification sender is an example of its own; the lab uses order events). Ask: which one would you choose for a payment confirmation message, and what would you add so the customer is not told twice?</p></aside>
+</section>
+
+<section class="slide" id="what-each-costs" data-lo="LO1" data-minutes="2">
+  <div class="kicker">Cost</div>
+  <h2>Each guarantee is paid for somewhere</h2>
+  <table class="t small">
+    <tr><th>Guarantee</th><th>Paid with</th></tr>
+    <tr><td>At most once</td><td>Lost events; cheapest, lowest latency</td></tr>
+    <tr><td>At least once</td><td>Retries and repeats; every consumer must tolerate a second copy</td></tr>
+    <tr><td>Exactly-once effect</td><td>An idempotent or transactional sink, kept state of what was applied, and slower commits</td></tr>
+  </table>
+  <aside class="notes"><p>Keep it to the trade-off: nobody picks a guarantee in the abstract; they pick what a lost or repeated event costs the business. A lost map ping costs nothing; a lost delivery costs a merchant's charge.</p></aside>
+</section>
+
+<section class="slide" id="tool-slots" data-lo="LO1 LO2" data-minutes="2">
+  <div class="kicker">Tools</div>
+  <h2>Six capability slots; the course kit stands in for each</h2>
+  <table class="t small">
+    <tr><th>Slot</th><th>Examples</th><th>In the labs</th></tr>
+    <tr><td>Distributed log</td><td>Apache Kafka, a Kafka-compatible broker</td><td>the kit's partitioned log</td></tr>
+    <tr><td>Change data capture</td><td>Debezium, database-native logical replication</td><td>a change journal in the payments database</td></tr>
+    <tr><td>Schemas with a registry</td><td>Apache Avro, Protocol Buffers</td><td>Avro through fastavro</td></tr>
+    <tr><td>Stream processor, streaming SQL</td><td>Apache Flink, Spark Structured Streaming</td><td>your own operators</td></tr>
+    <tr><td>Open table format</td><td>Apache Iceberg, Delta Lake</td><td>a table with a commit log</td></tr>
+    <tr><td>Local multi-service environment</td><td>Docker Compose, Podman</td><td>none needed</td></tr>
+  </table>
+  <aside class="notes"><p>The examples are interchangeable, as the catalog says. The stand-ins expose the mechanism that the real tools hide: you will write the commit, the checkpoint and the idempotent append yourself, then recognise them in the real tools' settings.</p></aside>
+</section>
+
+<section class="slide" id="ai-policy" data-lo="LO1" data-minutes="2">
+  <div class="kicker">AI policy</div>
+  <h2>Where an assistant may help, and where it may not</h2>
+  <div class="cols cols-3">
+    <div class="card c-coral"><h4>AI-off</h4><p class="small mb0">The supervised check, and the windows labs of Day 3.</p></div>
+    <div class="card c-amber"><h4>AI-tutor</h4><p class="small mb0">The other labs: an assistant may explain; you write the code.</p></div>
+    <div class="card c-teal"><h4>AI-full</h4><p class="small mb0">The capstone, defended live: you explain every line, including generated ones.</p></div>
+  </div>
+  <p class="lead mt">Only Public data goes into an assistant: the course's synthetic data qualifies; a real payments table never does.</p>
+  <aside class="notes"><p>The levels are the catalog's AI policy for this course. The data rule follows section 3.5 (Privacy and Security) of SDAIA's Generative AI Guidelines for Government, which limits such tools to data classified as Public; the address is in the README.</p></aside>
+</section>
+
+<section class="slide" id="check-guarantee" data-lo="LO1" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which shape and guarantee fit this need?</h2>
+  <div class="quiz" data-type="single" data-lo="LO1">
+    <p class="lead">Every refund must reach finance; an audit service starting next quarter must read the year's refunds. A refund recorded twice is wrong.</p>
+    <div class="opts">
+      <div class="opt" data-why="A queue removes what finance acknowledged, so the audit service starting later would find nothing">A queue, at least once, with finance dropping refunds it has already recorded</div>
+      <div class="opt" data-why="A crash could lose a refund for good, which the need forbids">A log, at most once, so no refund is ever recorded twice</div>
+      <div class="opt" data-ok>A log kept for the year, at least once, each refund applied once by its id</div>
+      <div class="opt" data-why="Repeats are still possible after a crash; without something that recognises them, a refund is recorded twice">A log kept for the year, at least once, and nothing else</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A later reader needs the past: a log. Nothing may be lost: at least once. The effect must be once: the sink recognises repeats by id.</div>
+  </div>
+  <aside class="notes"><p>If the room splits between the third and fourth options, ask what happens when the finance consumer crashes after applying a refund and before committing its offset.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-1-1" data-auto="lab" data-lab="1.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-tutor. The trap in <code>consume()</code> is subtle only for those who look for something complicated: the two modes differ in the order of two lines. Walk the room during the choice table; ask each pair what N4 costs.</p></aside>
 </section>
 
 <!-- Session 2 -->
 
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
 
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+<section class="slide" id="partition-unit" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Partitions</div>
+  <h2>A topic is split into partitions; order holds inside a partition, not across them</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Partition 0</b>offsets 0, 1, 2, 3 …</div>
+    <div class="step c-cyan"><b>Partition 1</b>offsets 0, 1, 2 …</div>
+    <div class="step c-amber"><b>Partition 2</b>offsets 0, 1, 2, 3, 4 …</div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <ul class="bullets mt">
+    <li>Each partition is an append-only sequence with its own offsets</li>
+    <li>Partitions are read in parallel, so two partitions' events interleave in any order</li>
+    <li>More partitions, more parallel readers; one partition, one reader per group at a time</li>
+  </ul>
+  <aside class="notes"><p>The partition is the unit of order and the unit of parallel work at the same time; every design decision of this session trades one against the other.</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="key-to-partition" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Keys</div>
+  <h2>The key picks the partition, so all events of one key stay in order</h2>
+  <div class="cols cols-2">
+    <table class="t small">
+      <tr><th>Key</th><th>of 6 partitions</th><th>of 8 partitions</th></tr>
+      <tr><td>M-003</td><td>5</td><td>3</td></tr>
+      <tr><td>M-011</td><td>0</td><td>6</td></tr>
+      <tr><td>M-017</td><td>3</td><td>3</td></tr>
+      <tr><td>M-020</td><td>1</td><td>3</td></tr>
+    </table>
+    <ul class="bullets">
+      <li>Partition = hash(key) modulo the number of partitions</li>
+      <li>Same key, same partition, as long as the count does not change</li>
+      <li>No key: records are spread for balance, and order between them is lost</li>
+    </ul>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Merchant keys under the kit's partitioner (CRC-32 of the key), computed by <code>labs/_tools/slide_numbers.py</code>; Kafka's default partitioner uses a different hash (murmur2) with the same idea. Point at M-011: with 8 partitions it moves from 0 to 6. That is why the partition count of a keyed topic is chosen once and changed with care.</p></aside>
+</section>
+
+<section class="slide" id="choose-the-key" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Choosing the key</div>
+  <h2>Key by the entity whose events must stay in order, and nothing coarser</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Fine enough to spread</h4><p class="small mb0">Many keys of similar size spread evenly over the partitions.</p></div>
+    <div class="card c-coral"><h4>Coarse keys make hot partitions</h4><p class="small mb0">A few large keys send most of the traffic to a few partitions, and the busiest one sets the pace for all.</p></div>
+  </div>
+  <p class="lead mt">Ask: whose events would be wrong if read out of order? That entity is the key.</p>
+  <aside class="notes"><p>Use the merchant statement as the parallel example: merchant events must stay in order per merchant, but keying by merchant category would put most of the traffic on the few busiest categories. Lab 1.2 compares three keyings of the order events and measures both order and balance; do not give its answer here.</p></aside>
+</section>
+
+<section class="slide" id="offsets" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Offsets</div>
+  <h2>An offset is a position in one partition; a reader's progress is the next offset it will read</h2>
+  <ul class="bullets">
+    <li>Offsets only grow; a record keeps its offset for as long as it is kept</li>
+    <li>Each partition has a start offset (the oldest kept) and an end offset (the next to be written)</li>
+    <li>A reader stores "next offset to read" per partition; restarting there resumes the work</li>
+  </ul>
+  <div class="callout warn mt"><b>Off by one.</b> Storing the offset of the record just handled, rather than the next, repeats that record at every restart.</div>
+  <aside class="notes"><p>The kit stores offsets as small files per group and partition so you can open them. In Kafka they live in an internal topic; the idea is identical.</p></aside>
+</section>
+
+<section class="slide" id="retention" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Retention</div>
+  <h2>Retention decides how far back a reader can go</h2>
+  <div class="cols cols-2">
+    <div class="card c-cyan"><h4>Delete by time or size</h4><p class="small mb0">Old records are removed after a period or above a size; the partition's start offset moves forward.</p></div>
+    <div class="card c-purple"><h4>Compact by key</h4><p class="small mb0">Only the latest record of each key is kept; a record with an empty value, a tombstone, removes the key after a delay.</p></div>
+  </div>
+  <p class="lead mt">A consumer that falls behind the start offset has lost data: retention is a promise to your slowest reader.</p>
+  <aside class="notes"><p>Kafka's settings are retention.ms and retention.bytes for deletion, cleanup.policy=compact for compaction, and delete.retention.ms for how long tombstones stay. Day 2 uses compaction to erase personal data from the log.</p></aside>
+</section>
+
+<section class="slide" id="producer-settings" data-lo="LO2" data-minutes="3">
+  <div class="kicker">The producer</div>
+  <h2>A producer's retries can repeat a record unless the broker recognises them</h2>
+  <ul class="bullets">
+    <li><b>Acknowledgement from all in-sync replicas</b>: the write survives a broker's loss</li>
+    <li><b>Retries</b>: a timeout does not say whether the write happened, so the producer sends again</li>
+    <li><b>Idempotent producer</b>: the broker drops a retried batch it already has, per partition</li>
+  </ul>
+  <div class="callout note mt"><b>Not the whole story.</b> The idempotent producer stops repeats from its own retries, not a second send by your application after a restart: that is Day 4's work.</div>
+  <aside class="notes"><p>The Kafka design document describes the idempotent producer: a producer id and sequence numbers per partition let the broker drop duplicates of a retry. Producer settings are acks=all and enable.idempotence=true, the defaults in recent versions; check the version you run.</p></aside>
+</section>
+
+<section class="slide" id="more-partitions" data-lo="LO2" data-minutes="2">
+  <div class="kicker">Growth</div>
+  <h2>Adding partitions later moves keys, and in-flight order with them</h2>
+  <p class="lead">After the change, new records of a key may go to another partition while older ones are still being read from the old one.</p>
+  <ul class="bullets">
+    <li>Size the partition count for the parallel readers you expect, with room</li>
+    <li>If you must grow, drain first or accept a window of disorder</li>
+  </ul>
+  <aside class="notes"><p>Back to the M-011 row: from partition 0 to 6. A consumer could read a newer event of M-011 from partition 6 before an older one still waiting in partition 0.</p></aside>
+</section>
+
+<section class="slide" id="check-key" data-lo="LO2" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which key for the merchant statement events?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2">
+    <p class="lead">Each merchant's statement events (opened, line added, line corrected, closed) must be read in order by parallel consumers. There are 24 merchants of similar size and six partitions.</p>
+    <div class="opts">
+      <div class="opt" data-ok>The merchant id</div>
+      <div class="opt" data-why="Spreads perfectly but puts a merchant's lines in different partitions, so a correction can be read before its line">The statement line id</div>
+      <div class="opt" data-why="Keeps order but puts every merchant of one zone on one partition: few keys, hot partitions">The merchant's zone</div>
+      <div class="opt" data-why="No key spreads records for balance and gives no order between them at all">No key, for the best balance</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The entity whose events must stay in order is the merchant; 24 similar keys also spread well over six partitions.</div>
+  </div>
+  <aside class="notes"><p>The parallel of Lab 1.2's decision, on another entity. If someone argues for the zone, ask how many distinct keys that leaves and what a busy zone does to one partition.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-1-2" data-auto="lab" data-lab="1.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded line: participants start with the seed you issue (<code>--seed N</code>). Keep a list of seeds per participant. The comparison table is the moment to stop the room for two minutes: ask one pair to read their by-zone row aloud.</p></aside>
 </section>
 
 <!-- Session 3 -->
 
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
 
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="group-shares" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Consumer groups</div>
+  <h2>A group shares the partitions: each partition has one reader in the group at a time</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>Inside a group</h4><p class="small mb0">The work is divided: queue-like. Three members, six partitions: two partitions each.</p></div>
+    <div class="card c-cyan"><h4>Across groups</h4><p class="small mb0">Every group reads everything: log-like. The dispatch screen and billing are two groups.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>This is how a log gives you both shapes of Session 1. The assignment strategy decides which member gets which partition; the kit uses ranges, as Kafka's range assignor does.</p></aside>
 </section>
 
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="committed-offsets" data-lo="LO2" data-minutes="4">
+  <div class="kicker">Committed offsets</div>
+  <h2>The group remembers, per partition, the next offset to read</h2>
+  <ul class="bullets">
+    <li>A member commits after handling a batch, not after every record: commits cost a write</li>
+    <li>Whatever was handled after the last commit is handled again by the next reader</li>
+    <li>The commit interval is the size of the repeat after a crash</li>
+  </ul>
+  <div class="callout tip mt"><b>The rule of Session 1, scaled up.</b> Handle, then commit: at least once. The batch size sets how much "at least" can be.</div>
+  <aside class="notes"><p>Automatic commits on a timer can commit records that were read but not yet handled, which turns into at-most-once for those records. Many teams switch them off and commit after handling.</p></aside>
+</section>
+
+<section class="slide" id="rebalance" data-lo="LO2" data-minutes="4">
+  <div class="kicker">Rebalance</div>
+  <h2>When a member joins or dies, the group moves its partitions to the others</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-teal"><b>Before</b>m1: 0, 1 · m2: 2, 3 · m3: 4, 5</div>
+    <div class="arrow">→</div><div class="step c-coral"><b>m3 dies</b>its last batch was handled, not committed</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>After</b>m1: 0, 1, 2 · m2: 3, 4, 5, from the committed offsets</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <p class="lead mt">The partitions move whole, so each key still has one reader; the uncommitted records are read again.</p>
+  <aside class="notes"><p>Lab 1.3 does exactly this with three processes. Ask before the lab: which records will appear twice in the output, and in which members' files?</p></aside>
+</section>
+
+<section class="slide" id="lag" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Lag</div>
+  <h2>Lag is how far a group is behind the end of each partition</h2>
+  <ul class="bullets">
+    <li>Lag = end offset minus committed offset, per partition</li>
+    <li>Growing lag: the group handles less than arrives; steady lag: it keeps up</li>
+    <li>Lag in records is not lag in seconds: compare the oldest unread event's time with now</li>
+  </ul>
+  <aside class="notes"><p>Day 4 uses lag to decide when to slow the source down. For now: lag on one partition only usually means a hot key or a stuck member, not a slow group.</p></aside>
+</section>
+
+<section class="slide" id="order-under-parallel" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Order</div>
+  <h2>Per-key order survives parallel consumers; global order does not</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Kept</h4><p class="small mb0">Each order's events in the order they were written, because one partition holds them and one member reads it.</p></div>
+    <div class="card c-coral"><h4>Not kept</h4><p class="small mb0">The order between two orders' events; the order of events by time across partitions.</p></div>
+  </div>
+  <p class="lead mt">If something needs a global order, it needs one partition, and gives up parallel reading for it.</p>
+  <aside class="notes"><p>"Order" in this session means the order of writing. Day 3 deals with events written out of event-time order, which no partition can fix.</p></aside>
+</section>
+
+<section class="slide" id="members-limit" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Scaling</div>
+  <h2>A group cannot use more members than partitions</h2>
+  <ul class="bullets">
+    <li>Six partitions: a seventh member waits idle, ready to take over</li>
+    <li>A slow handler is helped by more partitions and members; a hot key is not</li>
+    <li>Work inside one key can be parallel only if order inside the key does not matter</li>
+  </ul>
+  <aside class="notes"><p>The idle member is not useless: it shortens recovery when another dies. Ask: what would help a single merchant who sends half the traffic?</p></aside>
+</section>
+
+<section class="slide" id="check-commit" data-lo="LO2" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>What happens to these records?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2">
+    <p class="lead">A billing member commits every 50 records, after handling them. It handles records 200 to 237 of its partition, then its process is killed. Another member takes over the partition.</p>
+    <div class="opts">
+      <div class="opt" data-why="Nothing past the last commit is skipped: the new reader starts from the committed offset">Records 200 to 237 are lost, because the member that handled them is gone and nobody reads them again</div>
+      <div class="opt" data-why="The new member does not know what was handled, only what was committed">The new member starts at record 238</div>
+      <div class="opt" data-why="The group keeps committed offsets; it does not restart a partition from its beginning">The new member starts the partition again from offset 0</div>
+      <div class="opt" data-ok>The new member starts at record 200, and records 200 to 237 are handled twice</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The last commit said "next is 200". Handled-but-uncommitted records are read again: at least once, with up to one batch of repeats.</div>
+  </div>
+  <aside class="notes"><p>Follow up: what must billing do about the 38 repeats? Answer on Day 4: make the effect idempotent.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-1-3" data-auto="lab" data-lab="1.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>The members are real processes started by the driver. On Windows, the first start of three Python processes can take a few seconds; that is normal. If someone's output shows hundreds of repeats, they read from 0 instead of the committed offset.</p></aside>
 </section>
 
 <!-- Session 4 -->
 
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1"></section>
 
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
-  </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+<section class="slide" id="why-schemas" data-lo="LO2" data-minutes="2">
+  <div class="kicker">Schemas</div>
+  <h2>Producers and consumers change at different times; the schema is their contract</h2>
+  <ul class="bullets">
+    <li>A log keeps old records: today's consumer reads last month's events</li>
+    <li>Each side deploys on its own schedule: a producer may be ahead of a consumer, or behind it</li>
+    <li>A schema says which fields exist, their types and their defaults</li>
+  </ul>
+  <aside class="notes"><p>JSON without a schema works until the first rename. The catalog's slot is "event schemas with a compatibility-checking registry"; Avro and Protocol Buffers are the examples. The labs use Avro through fastavro.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="registry" data-lo="LO2" data-minutes="3">
+  <div class="kicker">The registry</div>
+  <h2>Each record carries a schema id; the registry checks each new version before it is used</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-teal"><b>Producer</b>registers its schema, gets an id</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>Record</b>schema id + encoded bytes</div>
+    <div class="arrow">→</div><div class="step c-purple"><b>Consumer</b>fetches the writer's schema by id, reads with its own</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <p class="lead mt">A new version that breaks the subject's compatibility rule is refused at registration, before any record is written with it.</p>
+  <aside class="notes"><p>Confluent's wire format puts a magic byte and a four-byte schema id before the Avro bytes; the kit stores the id beside the bytes. Versions are grouped under a subject, usually per topic.</p></aside>
+</section>
+
+<section class="slide" id="compatibility-modes" data-lo="LO2" data-minutes="4">
+  <div class="kicker">Compatibility</div>
+  <h2>Backward, forward, full: who can read whom</h2>
+  <table class="t small">
+    <tr><th>Mode</th><th>Guarantees</th><th>Upgrade first</th></tr>
+    <tr><td>BACKWARD (the registry's default)</td><td>the new schema reads data written with the previous one</td><td>consumers</td></tr>
+    <tr><td>FORWARD</td><td>the previous schema reads data written with the new one</td><td>producers</td></tr>
+    <tr><td>FULL</td><td>both</td><td>either, in any order</td></tr>
+  </table>
+  <p class="lead mt">The transitive variants check against every earlier version, not only the last.</p>
+  <aside class="notes"><p>From Confluent's schema evolution page. A good way to remember: backward means the new reader looks back at old data. Without "transitive", v3 is checked against v2 only, so v3 may fail to read v1 records still in the log.</p></aside>
+</section>
+
+<section class="slide" id="resolution" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Avro resolution</div>
+  <h2>Reading with a different schema follows three rules</h2>
+  <ul class="bullets">
+    <li>A field the writer has and the reader does not: ignored</li>
+    <li>A field the reader has and the writer does not: the reader's default; no default, an error</li>
+    <li>Fields are matched by name: a rename is a removal plus an addition</li>
+  </ul>
+  <div class="callout tip mt"><b>So.</b> Add fields with defaults; remove only fields that had defaults; never rename in place.</div>
+  <aside class="notes"><p>From the Avro 1.12 specification, schema resolution. Aliases exist in Avro for renames, but registries and libraries treat them unevenly; the safe habit is to add the new name and keep the old one for a while.</p></aside>
+</section>
+
+<section class="slide" id="upgrade-order" data-lo="LO2" data-minutes="3">
+  <div class="kicker">Order of deployment</div>
+  <h2>The mode tells you which side to upgrade first</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>BACKWARD</h4><p class="small mb0">Deploy the consumers with the new schema, then the producers. Until then, new consumers read old records with defaults.</p></div>
+    <div class="card c-cyan"><h4>FORWARD</h4><p class="small mb0">Deploy the producers first: old consumers ignore the new fields they do not know.</p></div>
+  </div>
+  <aside class="notes"><p>Ask: under BACKWARD, what breaks if a producer upgrades first and writes a new field without a default? Old consumers ignore it, so nothing; the risk is the other way, a field removed that old consumers need.</p></aside>
+</section>
+
+<section class="slide" id="merchant-rename" data-lo="LO2" data-minutes="3">
+  <div class="kicker">A worked example</div>
+  <h2>The merchant team wants "category" renamed to "segment"</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>As proposed</h4><p class="small mb0">Drop <code>category</code>, add <code>segment</code> without a default: a new reader cannot read old records, and an old reader cannot read new ones. Refused under BACKWARD and FORWARD.</p></div>
+    <div class="card c-teal"><h4>Made compatible</h4><p class="small mb0">Keep <code>category</code>; add <code>segment</code> with a default. Producers fill both for a while; consumers move to <code>segment</code>; a later version drops <code>category</code> once no reader needs it.</p></div>
+  </div>
+  <aside class="notes"><p>A parallel of the lab's courier proposal, on merchant events. The lab's proposal is different in its details; participants work those out themselves.</p></aside>
+</section>
+
+<section class="slide" id="check-compat" data-lo="LO2" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which change does the registry accept under BACKWARD?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2">
+    <p class="lead">The merchant event schema has fields merchant_id, zone and category. Which new version passes a BACKWARD check against it?</p>
+    <div class="opts">
+      <div class="opt" data-why="A field without a default cannot be filled when the new reader reads an old record, so the check fails">Add opened_on, with no default</div>
+      <div class="opt" data-ok>Add payout_day, with the default 1</div>
+      <div class="opt" data-why="A rename is a removal and an addition; the new field has no value in old records">Rename zone to zone_code</div>
+      <div class="opt" data-why="Changing a string to an integer cannot be resolved for old records">Change zone from a string to an integer</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A new reader reading an old record fills payout_day with its default. Every other change leaves the new reader without a value it needs.</div>
+  </div>
+  <aside class="notes"><p>Note that removing a field is BACKWARD-compatible too (the new reader ignores it), but not FORWARD-compatible unless it had a default. That case comes back in the lab.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-1-4" data-auto="lab" data-lab="1.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>The registry here checks compatibility by resolving the schemas with fastavro on generated sample records, which is closer to what reading does than a rule list. Participants write their own v2 and v3 files; the refusal message comes from Avro.</p></aside>
 </section>
 
-<section class="slide" id="wrap-up">
-  <div class="kicker">Day 1 · wrap-up</div>
-  <h2>Three things to keep</h2>
-  <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-  </div>
-</section>
-
-<section class="slide dark" id="next" data-label="Next">
-  <div class="kicker">Next</div>
-  <h2>Day 2: REPLACE: the theme of this unit, in a few words</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+<section class="slide" id="wrap-up" data-minutes="2">
+  <div class="kicker">Day 1</div>
+  <h2>What today built</h2>
+  <ul class="bullets">
+    <li>A log, not a queue, for facts several systems need; at least once, with repeats to absorb</li>
+    <li>Keys by entity for per-key order; partitions for parallel readers; retention as a promise</li>
+    <li>Groups that share partitions and repeat what was not committed</li>
+    <li>Schemas that change without breaking readers, checked before use</li>
+  </ul>
+  <div class="callout note mt"><b>Tomorrow.</b> The payments database's changes, captured from its log without touching its code. Self-study tonight, 30 minutes: the Day 2 reading in the README.</div>
+  <aside class="notes"><p>Collect the seeds you issued and check that each graded participant's 1.2 to 1.4 checks passed, or note who will finish in self-study.</p></aside>
 </section>

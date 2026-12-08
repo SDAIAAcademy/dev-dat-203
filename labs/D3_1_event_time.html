@@ -1,37 +1,70 @@
 <article class="lab" data-lab="3.1">
   <div class="box goal">
     <h3>Goal</h3>
-    <p>REPLACE: by the end, participants can …</p>
+    <p>Deliveries per zone in five-minute windows, predicted on paper for eight events, then computed by event time and by processing time, first on those eight events and then on the whole replay.</p>
   </div>
 
   <h2>What you need</h2>
   <ul>
-    <li>REPLACE: the files, the tool and the account the lab uses</li>
+    <li>Paper and a pen, for the prediction</li>
+    <li>AI policy: <b>off</b>. No assistant and no generated code, for the whole lab</li>
+    <li>Graded: the line <i>Windows and watermarks on late events (AI-off)</i> (Labs 3.1 to 3.3) counts 6% of the course; start each with your seed, <code>--seed N</code></li>
   </ul>
 
   <div class="step">
-    <h3>REPLACE: the first step <span class="min">15 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
-    <div class="prompt" data-tool="Distributed log">REPLACE: the prompt participants copy, with the parts they change in <span class="ph">colour</span></div>
+    <h3>Start the lab and read the timeline <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 3.1 --seed N</code></pre>
+    <p>Eight delivered events, in the order they arrived. Times are seconds from the start of the replay. The same table is <code>TIMELINE</code> in <code>work.py</code>.</p>
+    <table class="t small">
+      <tr><th>Event</th><th>Zone</th><th>Event time</th><th>Arrival</th></tr>
+      <tr><td>E-a1</td><td>Z01</td><td>50</td><td>52</td></tr>
+      <tr><td>E-a2</td><td>Z01</td><td>70</td><td>71</td></tr>
+      <tr><td>E-a3</td><td>Z02</td><td>110</td><td>290</td></tr>
+      <tr><td>E-a4</td><td>Z01</td><td>295</td><td>298</td></tr>
+      <tr><td>E-a5</td><td>Z01</td><td>280</td><td>305</td></tr>
+      <tr><td>E-a2</td><td>Z01</td><td>70</td><td>320</td></tr>
+      <tr><td>E-a6</td><td>Z02</td><td>330</td><td>331</td></tr>
+      <tr><td>E-a7</td><td>Z01</td><td>240</td><td>610</td></tr>
+    </table>
   </div>
 
   <div class="step">
-    <h3>REPLACE: the second step <span class="min">10 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
+    <h3>Predict both tables on paper <span class="min">9 min</span></h3>
+    <p>Windows of 300 seconds starting at 0. Table one, by event time, each event id counted once. Table two, by processing time, as a processor that reads its own clock at arrival would count, repeats included. One row per zone and window; mark every cell where the two tables differ and say why.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write window_start() and count_by_event_time() <span class="min">10 min</span></h3>
+    <p>The count by processing time is given; yours counts by event time, once per event id.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run predict; compare with your paper <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 3.1 predict
+uv run --project labs labs/kit/lab.py run 3.1</code></pre>
+    <p>The first command runs your functions on the eight events; the second on the whole replay, where it also counts the windows on which the two clocks disagree.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 3.1</code></pre>
   </div>
 
   <div class="step stretch">
     <h3>✱ Stretch</h3>
-    <p>REPLACE: an extension for those who finish early</p>
+    <p>Predict again with 10-minute windows that slide every 5 minutes.</p>
   </div>
 
   <h2>Check yourself</h2>
   <ol class="checks">
-    <li>REPLACE: a question that shows the lab worked</li>
+    <li>Which event moved to a later window under processing time, and by how much did it arrive late?</li>
+    <li>Why does the repeated E-a2 change one table and not the other?</li>
+    <li>On the replay, which figure would the dispatch lead trust at the end of the hour, and why?</li>
   </ol>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>REPLACE: the answer key, the traps and the common errors</p>
+    <p>Key, keep it off the screen until the papers are in. By event time: Z01 0 to 300 is 5; Z02 0 to 300 is 1 and 300 to 600 is 1. By processing time: Z01 0 to 300 is 3, 300 to 600 is 2 (E-a5 and the repeat of E-a2), 600 to 900 is 1 (E-a7); Z02 as by event time, because E-a3 arrives at 290, still inside its window.</p>
+    <p>Traps: windows that start at the first event instead of at 0; counting the repeat in the event-time table. AI-off is the catalog's rule for this lab: collect phones if needed and keep assistants closed.</p>
   </details>
 </article>

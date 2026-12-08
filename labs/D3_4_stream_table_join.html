@@ -1,37 +1,57 @@
 <article class="lab" data-lab="3.4">
   <div class="box goal">
     <h3>Goal</h3>
-    <p>REPLACE: by the end, participants can …</p>
+    <p>Each delivery joined with its order's payment status two ways, as of the delivery's event time and as the table stands at the end of the replay, and the count of deliveries on which the two joins disagree, with those handed over while the payment was not authorised.</p>
   </div>
 
   <h2>What you need</h2>
   <ul>
-    <li>REPLACE: the files, the tool and the account the lab uses</li>
+    <li>The payments table as a changelog: <code>data/payment_changes.jsonl</code>, each status change of each order's payment with its event time</li>
+    <li>AI policy: <b>tutor</b>. An addition: not graded</li>
   </ul>
 
   <div class="step">
-    <h3>REPLACE: the first step <span class="min">15 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
-    <div class="prompt" data-tool="Distributed log">REPLACE: the prompt participants copy, with the parts they change in <span class="ph">colour</span></div>
+    <h3>Start the lab and read the payment changes <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 3.4</code></pre>
+    <p><code>build_history()</code> (given) turns the changelog into a versioned table: for each order, its statuses in time order.</p>
   </div>
 
   <div class="step">
-    <h3>REPLACE: the second step <span class="min">10 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
+    <h3>Write status_as_of() <span class="min">12 min</span></h3>
+    <p>The status at a given event time: the last change at or before it. The list is sorted, so a binary search finds it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write status_latest() <span class="min">6 min</span></h3>
+    <p>The latest status the table holds, as a lookup at the moment the join runs would find it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare the two enrichments <span class="min">8 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 3.4</code></pre>
+    <p>Statuses at delivery time against the latest statuses, and the deliveries on which they disagree.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 3.4</code></pre>
   </div>
 
   <div class="step stretch">
     <h3>✱ Stretch</h3>
-    <p>REPLACE: an extension for those who finish early</p>
+    <p>List the deliveries made while their payment had failed, and say who should hear of them.</p>
   </div>
 
   <h2>Check yourself</h2>
   <ol class="checks">
-    <li>REPLACE: a question that shows the lab worked</li>
+    <li>Which question does each join answer, and which one did the operations team ask?</li>
+    <li>Why would running the latest-status join again tomorrow give a different answer for the same deliveries?</li>
+    <li>What must a streaming job keep to answer the as-of question for an event that arrives late?</li>
   </ol>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>REPLACE: the answer key, the traps and the common errors</p>
+    <p>Seed 203: as of delivery, 1,112 authorised and 33 failed; latest, 1,066 captured and 79 refunded; all 1,145 disagree, because every payment moved on after its delivery. The team's question is the as-of one; the latest join answers "what is the payment now", useful for a statement and wrong for this question.</p>
+    <p>Stretch: the 33 are the deliveries made while the payment had failed; the dispatch lead and the payments engineer should hear of them, the first to stop hand-overs, the second to fix the cause. Third question: the versioned history per key for at least as long as events can be late.</p>
   </details>
 </article>

@@ -511,7 +511,7 @@
                 "minutes": 3
               },
               {
-                "text": "Write watermark() and on_event()",
+                "text": "Write watermark(), on_event() and batch()",
                 "minutes": 15
               },
               {

@@ -1,158 +1,430 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<section class="slide title" id="title" data-auto="title" data-minutes="1">
+  <aside class="notes"><p>Day 3 adds time and memory. The events of Days 1 and 2 arrive late, out of order and sometimes twice; today's question is how to count them as they happened, and how a processor remembers across events and across crashes.</p><p>The windows labs, 3.1 to 3.3, are AI-off: say it now and again before each lab.</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1">
+  <aside class="notes"><p>Event time and windows; watermarks and late data, compared with a batch recomputation; keyed state and checkpoints; and joining a stream with a table that changes.</p></aside>
+</section>
+
+<section class="slide" id="review-day2" data-lo="LO3" data-minutes="3">
+  <div class="kicker">Review of Day 2</div>
+  <h2>Why does the change stream publish a tombstone after a delete?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3">
+    <p class="lead">The merchant contacts topic is compacted. Contract J is deleted in the source.</p>
+    <div class="opts">
+      <div class="opt" data-why="The delete event itself tells consumers to remove the row; the tombstone is for the log">So that consumers know they must remove the row from their own replica of the table</div>
+      <div class="opt" data-ok>So that compaction can drop every record of J, and later the tombstone itself</div>
+      <div class="opt" data-why="Retention by time removes old records whether or not a tombstone exists">So that retention can remove J's records once the period is over</div>
+      <div class="opt" data-why="A replay applies the delete event; it skips tombstones">So that a replay of the topic recreates J and then removes it again</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Compaction keeps the latest record of each key; only an empty value as the latest record lets it forget the key altogether.</div>
+  </div>
+  <aside class="notes"><p>Ties to responsible use: without the tombstone, the latest masked record of a deleted contract stays in the compacted topic for good.</p></aside>
+</section>
+
+<section class="slide" id="recap-ae306" data-lo="LO4" data-minutes="2">
+  <div class="kicker">From AE-306</div>
+  <h2>If you took AE-306, you met watermarks in one session; today goes further</h2>
+  <div class="cols cols-2">
+    <div class="card c-cyan"><h4>Seen there</h4><p class="small mb0">A single-broker log, event time against arrival time, and the idea of a watermark.</p></div>
+    <div class="card c-teal"><h4>New here</h4><p class="small mb0">Allowed lateness and side outputs, a tolerance against a batch recomputation, keyed state, checkpoints and joins with changing tables.</p></div>
+  </div>
+  <aside class="notes"><p>AE-306 is in the AI engineering badge track; not everyone in the room took it. For those who did, no lab here repeats its lab.</p></aside>
+</section>
 
 <!-- Session 1 -->
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="two-clocks" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Two clocks</div>
+  <h2>Event time is when it happened; processing time is when the processor saw it</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>Event time</h4><p class="small mb0">Written into the event at the source. The same however late or often it arrives.</p></div>
+    <div class="card c-amber"><h4>Processing time</h4><p class="small mb0">The processor's clock when the event arrives. Changes with network delays, restarts and replays.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <p class="lead mt">Count by event time and a replay of last week gives last week's answer; count by processing time and it gives today's.</p>
+  <aside class="notes"><p>Flink's documentation on timely stream processing defines both notions of time. A third, ingestion time, is when the event entered the log; it shares processing time's weakness for late events.</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="why-late" data-lo="LO4" data-minutes="2">
+  <div class="kicker">Disorder</div>
+  <h2>Events arrive late and out of order for ordinary reasons</h2>
+  <ul class="bullets">
+    <li>A courier's phone loses signal in a basement and sends its events ten minutes later</li>
+    <li>A producer retries after a timeout; a partition is read behind the others</li>
+    <li>A consumer is restarted and replays an hour</li>
+  </ul>
+  <aside class="notes"><p>The replay in the labs plants exactly these: most events within five seconds, some up to a minute and a half, a few several minutes, a handful up to twenty-five minutes; and some repeats.</p></aside>
+</section>
+
+<section class="slide" id="tumbling" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Windows</div>
+  <h2>A tumbling window cuts time into equal pieces that do not overlap</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-teal"><b>0 to 600</b></div>
+    <div class="step c-cyan"><b>600 to 1,200</b></div>
+    <div class="step c-purple"><b>1,200 to 1,800</b></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <ul class="bullets mt">
+    <li>Each event belongs to exactly one window: start = t minus (t modulo the size)</li>
+    <li>An event at 590 belongs to 0 to 600; one at 600 to 600 to 1,200</li>
+    <li>Per key: one window per zone, merchant or courier</li>
+  </ul>
+  <aside class="notes"><p>Ten-minute windows here; the lab uses five. Windows aligned to 0 make results comparable across runs; aligning them to the first event makes every run different.</p></aside>
+</section>
+
+<section class="slide" id="sliding-session" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Other windows</div>
+  <h2>Sliding windows overlap; session windows follow activity</h2>
+  <div class="cols cols-2">
+    <div class="card c-cyan"><h4>Sliding</h4><p class="small mb0">Ten minutes long, every five minutes: each event is in two windows. A smoother trend, twice the work.</p></div>
+    <div class="card c-purple"><h4>Session</h4><p class="small mb0">Closed by a gap of inactivity: a courier's stretch of work ends after ten quiet minutes. Lengths vary per key.</p></div>
+  </div>
+  <aside class="notes"><p>The labs use tumbling windows only; the stretch of Lab 3.1 tries sliding ones on paper.</p></aside>
+</section>
+
+<section class="slide" id="processing-time-replay" data-lo="LO4" data-minutes="3">
+  <div class="kicker">What goes wrong</div>
+  <h2>A processing-time window puts a late event in the wrong window, and a repeat in two</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>Late event</h4><p class="small mb0">Happened at 590, arrived at 640: counted in 600 to 1,200 by processing time, in 0 to 600 by event time.</p></div>
+    <div class="card c-coral"><h4>Repeat</h4><p class="small mb0">Sent twice, a minute apart: counted twice by a processor that does not know event ids.</p></div>
+  </div>
+  <aside class="notes"><p>Event c of the slide example (from <code>labs/_tools/slide_numbers.py</code>). The lab measures how many windows of the replay disagree between the two clocks.</p></aside>
+</section>
+
+<section class="slide" id="ai-off-reminder" data-lo="LO4" data-minutes="2">
+  <div class="kicker">AI-off</div>
+  <h2>Labs 3.1 to 3.3: paper, your editor and the lab page only</h2>
+  <p class="lead">Predicting a window's output by hand is the skill the supervised check tests; an assistant would do it for you and leave you without it.</p>
+  <aside class="notes"><p>The catalog's AI policy: AI-off for the supervised check and the windows lab. Close assistants in the editor too; inline completion counts.</p></aside>
+</section>
+
+<section class="slide" id="window-arithmetic" data-lo="LO4" data-minutes="2">
+  <div class="kicker">By hand</div>
+  <h2>Two questions for every event: which window by event time, and which by arrival</h2>
+  <table class="t small">
+    <tr><th>Event</th><th>Event time</th><th>Arrival</th><th>Event-time window</th><th>Arrival window</th></tr>
+    <tr><td>a</td><td>520</td><td>522</td><td>0 to 600</td><td>0 to 600</td></tr>
+    <tr><td>d</td><td>610</td><td>612</td><td>600 to 1,200</td><td>600 to 1,200</td></tr>
+    <tr><td>f</td><td>580</td><td>668</td><td>0 to 600</td><td>600 to 1,200</td></tr>
+  </table>
+  <aside class="notes"><p>Three events of the slide timeline, ten-minute windows. Ask the room to fill the last two columns before revealing them.</p></aside>
+</section>
+
+<section class="slide" id="check-windows" data-lo="LO4" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Where does event h go?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">Ten-minute windows from 0. Event h happened at 595 and arrived at 760. A copy of event a (event time 520) arrives at 700.</p>
+    <div class="opts">
+      <div class="opt" data-why="By event time a window is chosen by when the event happened, not when it arrived">h in 600 to 1,200 by event time; the copy counted again</div>
+      <div class="opt" data-why="The copy has the same event id; counting it again double counts a delivery">h in 0 to 600 by event time; the copy counted again</div>
+      <div class="opt" data-ok>h in 0 to 600 by event time, 600 to 1,200 by arrival; copy ignored</div>
+      <div class="opt" data-why="Arrival at 760 puts h in 600 to 1,200 by arrival time; only event time puts it in 0 to 600">h in 0 to 600 by event time and by arrival; the copy ignored as a repeat</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> 595 is in 0 to 600; 760 is in 600 to 1,200. A repeat with the same event id is the same delivery, so the event-time count ignores it.</div>
+  </div>
+  <aside class="notes"><p>Then: when may the 0 to 600 window publish its result, if h can still arrive at 760? That is Session 2.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-3-1" data-auto="lab" data-lab="3.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-off. Collect or photograph the paper predictions before participants run <code>predict</code>: the gap between paper and run is the learning. The key is in the lab page's trainer section; keep it off the projector.</p></aside>
 </section>
 
 <!-- Session 2 -->
 
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
 
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
-  </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+<section class="slide" id="when-to-close" data-lo="LO4" data-minutes="2">
+  <div class="kicker">The problem</div>
+  <h2>A window can never be sure that its last event has arrived</h2>
+  <p class="lead">Wait too little and late events are missed; wait too long and nobody sees a result in time.</p>
+  <aside class="notes"><p>The trade-off of this session in one line: completeness against latency. Every setting that follows moves along it.</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="watermark" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Watermarks</div>
+  <h2>A watermark says: events older than this are not expected any more</h2>
+  <ul class="bullets">
+    <li>Watermark = the largest event time seen so far, minus a bound on disorder</li>
+    <li>It only moves forward, as newer events arrive</li>
+    <li>When it passes a window's end, the window emits its result</li>
+  </ul>
+  <div class="callout note mt"><b>A guess, not a fact.</b> The bound is your estimate of how late events can be; events later than it still arrive.</div>
+  <aside class="notes"><p>Flink calls it Watermark(t): no more elements with a timestamp at or before t are expected. Spark's rule is the same: the maximum event time seen minus the late threshold. Flink generates it with a bounded out-of-orderness strategy.</p></aside>
+</section>
+
+<section class="slide" id="watermark-example" data-lo="LO4" data-minutes="4">
+  <div class="kicker">Worked example</div>
+  <h2>Bound 30 s, ten-minute windows: the watermark passes 600 at event e</h2>
+  <table class="t small">
+    <tr><th>Event</th><th>Event time</th><th>Arrival</th><th>Watermark after</th><th>What happens</th></tr>
+    <tr><td>a, b</td><td>520, 560</td><td>522, 565</td><td>530</td><td>counted in 0 to 600</td></tr>
+    <tr><td>d</td><td>610</td><td>612</td><td>580</td><td>counted in 600 to 1,200</td></tr>
+    <tr><td>c</td><td>590</td><td>640</td><td>580</td><td>counted in 0 to 600: still open</td></tr>
+    <tr><td>e</td><td>650</td><td>655</td><td>620</td><td>0 to 600 emits 3</td></tr>
+    <tr><td>f</td><td>580</td><td>668</td><td>620</td><td>late: 0 to 600 updated to 4</td></tr>
+    <tr><td>h</td><td>595</td><td>760</td><td>670</td><td>too late: side output</td></tr>
+  </table>
+  <aside class="notes"><p>Computed by <code>labs/_tools/slide_numbers.py</code>, with an allowed lateness of 60 seconds (next slide); event g (700, arriving at 702) is left out of the table for space and moves the watermark to 670. Walk it row by row; ask the room to say the watermark before you reveal it.</p></aside>
+</section>
+
+<section class="slide" id="allowed-lateness" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Allowed lateness</div>
+  <h2>Allowed lateness keeps a fired window open for updates a little longer</h2>
+  <ul class="bullets">
+    <li>The first result comes when the watermark passes the window's end</li>
+    <li>A late event within the lateness updates it: consumers get a corrected figure</li>
+    <li>When the watermark passes end plus lateness, the window is closed and its state dropped</li>
+  </ul>
+  <aside class="notes"><p>In the example, lateness is 60 seconds: the window 0 to 600 closes when the watermark reaches 660. Event f updated it at watermark 620; event h came at 670, after it closed. Consumers must accept updates: an upsert by window, not an append.</p></aside>
+</section>
+
+<section class="slide" id="side-output" data-lo="LO4" data-minutes="2">
+  <div class="kicker">Side output</div>
+  <h2>Events later than everything go to a side output, not to the floor</h2>
+  <p class="lead">The side output keeps every event the windows could not take, so that the stream's result plus the side output still accounts for everything.</p>
+  <aside class="notes"><p>Flink calls it a side output for late data. A batch job can fold it in the next day; the stream's figure stays as it was published.</p></aside>
+</section>
+
+<section class="slide" id="tolerance" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Correctness</div>
+  <h2>State a tolerance, then compare the stream with a batch recomputation</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>The batch recomputation</h4><p class="small mb0">Every event, once, by event time, after the fact: the reference figure.</p></div>
+    <div class="card c-cyan"><h4>The tolerance</h4><p class="small mb0">Agreed with the users before the build: how much may be missing from the stream, and that the side output accounts for all of it.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>LO4's evidence is "results within the stated tolerance". A tolerance with two parts is typical: a share that may be missing at first publication, and an exact reconciliation once the side output is added.</p></aside>
+</section>
+
+<section class="slide" id="settings-tradeoff" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Tuning</div>
+  <h2>The bound sets when the first figure appears; the lateness sets how long it can still change</h2>
+  <table class="t small">
+    <tr><th>Raise</th><th>Gain</th><th>Cost</th></tr>
+    <tr><td>Bound</td><td>fewer late events</td><td>every result appears later</td></tr>
+    <tr><td>Allowed lateness</td><td>fewer events lost to the side output</td><td>more updates, more state kept open</td></tr>
+  </table>
+  <aside class="notes"><p>Lab 3.2 asks for a setting within the tolerance; it starts from defaults that just miss it. Ask participants to change one number at a time and note the emits.</p></aside>
+</section>
+
+<section class="slide" id="check-watermark" data-lo="LO4" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>When does the window 600 to 1,200 emit, and until when can it change?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">Bound 30 s, allowed lateness 60 s, ten-minute windows.</p>
+    <div class="opts">
+      <div class="opt" data-why="The window emits when the watermark, not the largest event time, passes its end">It emits when an event with time 1,200 arrives; it can change until one with 1,260 arrives</div>
+      <div class="opt" data-ok>It emits when an event with time 1,230 arrives; it can change until one with 1,290 arrives</div>
+      <div class="opt" data-why="Lateness extends the time for updates; it does not delay the first result">It emits when an event with time 1,290 arrives, only once, and it never changes after that point</div>
+      <div class="opt" data-why="The watermark is the largest time minus the bound, so it reaches 1,200 when 1,230 is seen">It emits when an event with time 1,170 arrives; it can change until one with 1,230 arrives</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The watermark is the largest time minus 30: it reaches 1,200 at 1,230, and 1,260 (end plus lateness) at 1,290.</div>
+  </div>
+  <aside class="notes"><p>Draw it on a line if the room hesitates: largest seen, minus the bound, compared with the end, then with the end plus the lateness.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-3-2" data-auto="lab" data-lab="3.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-off. The defaults miss the tolerance by a hair on purpose. Do not tell the room which number to change; ask what each would cost.</p></aside>
 </section>
 
 <!-- Session 3 -->
 
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
 
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="keyed-state" data-lo="LO4" data-minutes="4">
+  <div class="kicker">State</div>
+  <h2>Keyed state lets a stream remember, one key at a time</h2>
   <div class="cols cols-2">
     <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+      <li>Per merchant: orders open now, picked up today, the last status</li>
+      <li>Each key's state lives with the partition that holds the key</li>
+      <li>The processor reads and updates it for every event of that key</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <pre class="code" data-file="state for M-011"><code class="language-json">{"open": ["O-000512", "O-000530"],
+ "picked_up_today": 41}</code></pre>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>The merchant is the parallel example; the lab keeps state per courier. Because state is partitioned like the stream, adding parallel processors splits the state with the partitions; that is why state is keyed.</p></aside>
 </section>
 
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="state-grows" data-lo="LO4" data-minutes="2">
+  <div class="kicker">Size</div>
+  <h2>State grows with the keys and with what each key remembers</h2>
+  <ul class="bullets">
+    <li>A set of every event id seen grows for ever unless it expires</li>
+    <li>Expire state a little after the allowed lateness: nothing older can still arrive</li>
+  </ul>
+  <aside class="notes"><p>Real processors keep state in memory or in an embedded store on disk, with a time-to-live per entry. The lab keeps everything, which is fine for an hour of replay and not for a year.</p></aside>
+</section>
+
+<section class="slide" id="checkpoint-concept" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Checkpoints</div>
+  <h2>A checkpoint saves the state and the read positions together, as one consistent snapshot</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-teal"><b>Positions</b>next offset of each partition</div>
+    <div class="arrow">+</div><div class="step c-purple"><b>State</b>every key's state at that point</div>
+    <div class="arrow">=</div><div class="step c-cyan"><b>Checkpoint</b>where to resume, and what was known there</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Flink's stateful stream processing page: a checkpoint holds the state and the positions in the input streams; on failure the job restores the state and resets the streams to those positions. Day 1's committed offset is a checkpoint with no state.</p></aside>
+</section>
+
+<section class="slide" id="restore" data-lo="LO4" data-minutes="4">
+  <div class="kicker">Recovery</div>
+  <h2>After a crash: load the last checkpoint, then read again from its positions</h2>
+  <ul class="bullets">
+    <li>Events applied after the checkpoint are read again, and applied to the state as it was then</li>
+    <li>So the state ends exactly as if the crash never happened</li>
+    <li>The cost: the work since the checkpoint is done twice</li>
+  </ul>
+  <div class="callout warn mt"><b>The trap.</b> State and position saved separately: a crash between the two writes applies some events twice, or never.</div>
+  <aside class="notes"><p>Ask: what is "exactly once" here? The state's effect. The events were read twice; the state counts them once because it rolled back with the position.</p></aside>
+</section>
+
+<section class="slide" id="atomic-file" data-lo="LO4" data-minutes="2">
+  <div class="kicker">Writing it safely</div>
+  <h2>Write the new checkpoint beside the old one, then rename it over</h2>
+  <p class="lead">A rename replaces a file whole: a crash leaves the old checkpoint or the new one, never half of each.</p>
+  <aside class="notes"><p>The same trick appears in the kit's table format on Day 4. On one file system, a rename is atomic on Linux, macOS and Windows for this purpose (Python's os.replace).</p></aside>
+</section>
+
+<section class="slide" id="state-vs-effects" data-lo="LO4 LO5" data-minutes="3">
+  <div class="kicker">The limit</div>
+  <h2>A checkpoint makes the state exact; what the job already sent out is another matter</h2>
+  <p class="lead">Results written to a database or a topic before the crash are written again after the restore, unless the sink takes part.</p>
+  <aside class="notes"><p>This is the bridge to Day 4: state inside the processor is rolled back; effects outside it are not. Idempotent and transactional sinks close the gap.</p></aside>
+</section>
+
+<section class="slide" id="alignment" data-lo="LO4" data-minutes="2">
+  <div class="kicker">In real processors</div>
+  <h2>A consistent checkpoint across parallel inputs needs coordination</h2>
+  <p class="lead">Processors align the checkpoint across their inputs; modes that skip alignment are faster and can apply some records twice after a restore.</p>
+  <aside class="notes"><p>Flink's page describes barrier alignment for exactly-once state and the at-least-once mode that skips it; unaligned checkpoints are another option with their own trade-offs. The lab has one input, so alignment does not arise; mention it so that the settings look familiar later.</p></aside>
+</section>
+
+<section class="slide" id="check-checkpoint" data-lo="LO4" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>What does this job count after its crash?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">A job counting pickups per merchant saves its state at record 4,000, then its position in a second file. It crashes after the first write and before the second; the last saved position is 3,000.</p>
+    <div class="opts">
+      <div class="opt" data-why="The restored state already holds records 3,000 to 3,999, and they are read again">Every pickup exactly once, because the state was saved first</div>
+      <div class="opt" data-why="Records 3,000 to 3,999 are read again, not skipped">Records 3,000 to 3,999 lost from the counts</div>
+      <div class="opt" data-ok>Records 3,000 to 3,999 counted twice</div>
+      <div class="opt" data-why="The job restores both files and goes on; nothing makes it start from zero">Every pickup from record 0 counted twice</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The state includes them; the old position makes the job read and apply them again.</div>
+  </div>
+  <aside class="notes"><p>The fix is one file, or one transaction, holding both. That is what Lab 3.3 builds.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-3-3" data-auto="lab" data-lab="3.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-off. The crash point is a parameter; ask participants to try a crash just before a checkpoint and just after one, and to say beforehand how much work each repeats.</p></aside>
 </section>
 
 <!-- Session 4 -->
 
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1"></section>
 
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="table-changelog" data-lo="LO3 LO4" data-minutes="3">
+  <div class="kicker">Tables and streams</div>
+  <h2>A table is the latest state of a changelog; a changelog is a table's history</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>Stream to table</h4><p class="small mb0">Apply each change by key: the table is what is left.</p></div>
+    <div class="card c-cyan"><h4>Table to stream</h4><p class="small mb0">Capture each change, as on Day 2: the stream is how it got there.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Day 2's change stream is exactly this: the payments table as a changelog. Today it is joined with the delivery events.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="lookup-join" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Enrichment</div>
+  <h2>Joining an event with a table asks: which version of the row?</h2>
+  <div class="cols cols-2">
+    <div class="card c-amber"><h4>Latest</h4><p class="small mb0">The row as the table holds it when the join runs. Simple; changes if the join runs again later.</p></div>
+    <div class="card c-purple"><h4>As of the event</h4><p class="small mb0">The row as it was at the event's time. Needs the table's history, not only its current state.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Parallel example: each order joined with its merchant's fee rate, which the merchant team changes now and then. The lab does the same with payment statuses.</p></aside>
+</section>
+
+<section class="slide" id="as-of" data-lo="LO4" data-minutes="3">
+  <div class="kicker">As-of join</div>
+  <h2>For each event, the last version of the row at or before the event's time</h2>
+  <table class="t small">
+    <tr><th>M-011's fee rate</th><th>valid from</th></tr>
+    <tr><td>8%</td><td>0</td></tr>
+    <tr><td>7%</td><td>1,800</td></tr>
+    <tr><td>9%</td><td>3,000</td></tr>
+  </table>
+  <p class="lead mt">An order at 2,400 is charged 7%, whatever the rate is when the statement runs.</p>
+  <aside class="notes"><p>Keep the versions per key sorted by time and search them; that is what a temporal join in streaming SQL does inside. Ask: an order at 1,800 exactly? 7%: "at or before".</p></aside>
+</section>
+
+<section class="slide" id="which-question" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Choosing</div>
+  <h2>The two joins answer different questions; pick by the question</h2>
+  <table class="t small">
+    <tr><th>Question</th><th>Join</th></tr>
+    <tr><td>What fee applied when the order was placed?</td><td>as of the event</td></tr>
+    <tr><td>Which merchants are on the 9% rate now?</td><td>latest</td></tr>
+    <tr><td>Was the merchant suspended when the courier collected?</td><td>as of the event</td></tr>
+  </table>
+  <aside class="notes"><p>Most enrichment bugs come from using the latest version for an as-of question, because the latest is easier to look up.</p></aside>
+</section>
+
+<section class="slide" id="history-retention" data-lo="LO4" data-minutes="2">
+  <div class="kicker">State again</div>
+  <h2>An as-of join must keep each key's versions as long as events can be late</h2>
+  <p class="lead">A version dropped too early leaves a late event with the wrong row, or none.</p>
+  <aside class="notes"><p>The rule from Session 3 again: expire after the allowed lateness, not before.</p></aside>
+</section>
+
+<section class="slide" id="streaming-sql-join" data-lo="LO4" data-minutes="2">
+  <div class="kicker">In the tools</div>
+  <h2>Streaming SQL offers both joins; the as-of one is usually called a temporal join</h2>
+  <ul class="bullets">
+    <li>The table side is a versioned table, built from a changelog with event times</li>
+    <li>The engine keeps the versions as state and expires them with the watermark</li>
+  </ul>
+  <aside class="notes"><p>Flink SQL and Spark both have event-time joins against changing tables; check the version you run for the exact syntax and its limits. The lab writes the mechanism by hand so the syntax will read as familiar.</p></aside>
+</section>
+
+<section class="slide" id="join-cost" data-lo="LO4" data-minutes="2">
+  <div class="kicker">Cost</div>
+  <h2>The table side of a join is state, and costs memory per key</h2>
+  <p class="lead">A small table with few versions is cheap to keep; a large one with many versions may be better looked up in a database, at a cost in latency.</p>
+  <aside class="notes"><p>One of the latency and cost trade-offs that Day 4 turns into numbers.</p></aside>
+</section>
+
+<section class="slide" id="check-join" data-lo="LO4" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which fee does the monthly statement apply?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">M-011's rate was 8% from 0, 7% from 1,800 and 9% from 3,000. The statement runs at the end of the month and must charge each order the rate in force when it was placed.</p>
+    <div class="opts">
+      <div class="opt" data-why="That is the latest rate, true now, not when the orders were placed">9% on every order, the rate the table holds when the statement runs</div>
+      <div class="opt" data-why="The first rate applies only to orders before 1,800">8% on every order, since that was M-011's rate when it signed up</div>
+      <div class="opt" data-why="An average is not the rate in force for any single order">The time-weighted average of the three rates over the month</div>
+      <div class="opt" data-ok>8% before 1,800, 7% from 1,800, 9% from 3,000, per order</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> "The rate in force when it was placed" is an as-of question: each order's time picks its version.</div>
+  </div>
+  <aside class="notes"><p>Ask what the latest join would answer instead, and who might legitimately want that answer.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-3-4" data-auto="lab" data-lab="3.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-tutor again. The disagreement count looks alarming; the point is that it is expected, because the two joins answer different questions.</p></aside>
 </section>
 
-<section class="slide" id="wrap-up">
-  <div class="kicker">Day 3 · wrap-up</div>
-  <h2>Three things to keep</h2>
-  <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-  </div>
-</section>
-
-<section class="slide dark" id="next" data-label="Next">
-  <div class="kicker">Next</div>
-  <h2>Day 4: REPLACE: the theme of this unit, in a few words</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+<section class="slide" id="wrap-up" data-minutes="2">
+  <div class="kicker">Day 3</div>
+  <h2>What today built</h2>
+  <ul class="bullets">
+    <li>Counts by event time, the same on every replay</li>
+    <li>Watermarks and allowed lateness tuned to a stated tolerance, with a side output and a batch reference</li>
+    <li>Keyed state checkpointed with its positions, restored exactly</li>
+    <li>Joins that pick the row's version by the question</li>
+  </ul>
+  <div class="callout note mt"><b>Tomorrow.</b> Effects outside the processor: sinks that never double count, dead letters, tables and views, and what freshness costs.</div>
+  <aside class="notes"><p>Check the graded 3.1 to 3.3 PASSes. Self-study tonight: the Day 4 reading in the README, and a first look at the capstone brief.</p></aside>
 </section>

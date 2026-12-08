@@ -627,7 +627,7 @@
       "deck": "slides/day4.html",
       "sessions": [
         {
-          "title": "End-to-end guarantees and idempotent sinks",
+          "title": "Delivery guarantees and idempotent sinks",
           "summary": "What must happen once is the effect, not the delivery: an idempotent sink, or results and offsets in one transaction",
           "outcomes": [
             "Say why the guarantee that matters is about effects, not deliveries",

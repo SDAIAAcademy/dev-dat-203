@@ -35,10 +35,10 @@ uv run --project labs labs/kit/lab.py list</code></pre>
   <h2>A same-day delivery company runs on events</h2>
   <div class="cols cols-2">
     <ul class="bullets">
-      <li>Shops and offices order a pickup; a courier collects and delivers it the same day, in zones Z01 to Z12</li>
+      <li>Shops and offices order a pickup; a courier delivers it the same day, in zones Z01 to Z12</li>
       <li>Every step is an event: order created, courier assigned, picked up, delivered, cancelled</li>
       <li>A separate payments database authorises, captures and refunds</li>
-      <li>The dispatch screen, billing and analytics all need these events, fresh and exact</li>
+      <li>Dispatch, billing and analytics need these events, fresh and exact</li>
     </ul>
     <div class="card c-teal"><h4>What goes wrong today</h4><p class="small mb0">A nightly export misses refunds made and reversed in the same day; the dispatch screen counts a delivery twice after a restart; a late event lands in the wrong hour.</p></div>
   </div>

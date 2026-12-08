@@ -33,7 +33,7 @@ Participants build the event backbone of a fictional delivery company. They publ
 | Day 1 | Logs, queues and events | Logs, queues and delivery guarantees; Partitions, keys and offsets; Consumer groups; Event schemas and compatibility | [`slides/day1.html`](slides/day1.html) |
 | Day 2 | Change data capture | Log-based versus query-based capture; Snapshots, deletes and schema changes; Personal data in change streams; The outbox pattern | [`slides/day2.html`](slides/day2.html) |
 | Day 3 | State and time | Event time and windows; Watermarks and late data; Keyed state and checkpoints; Joining streams with tables | [`slides/day3.html`](slides/day3.html) |
-| Day 4 | Correctness, tables and views | End-to-end guarantees and idempotent sinks; Lag, back-pressure, dead letters and replays; Streams into open table formats; Views, latency budgets and running cost | [`slides/day4.html`](slides/day4.html) |
+| Day 4 | Correctness, tables and views | Delivery guarantees and idempotent sinks; Lag, back-pressure, dead letters and replays; Streams into open table formats; Views, latency budgets and running cost | [`slides/day4.html`](slides/day4.html) |
 | Capstone | Capstone: the parcel lockers, defended with a live kill |  | [`slides/capstone.html`](slides/capstone.html) |
 <!-- /academy:units -->
 

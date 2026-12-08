@@ -77,5 +77,5 @@ All data is synthetic, made by `kit/casegen.py` from the seed: zones `Z01` to `Z
 `M-001`, couriers `C-0001`, customers `K-00001`, orders `O-000001`, payments `P-000001`, events
 `E-000001`, lockers `L-01` and parcels `PA-00001`. Event times are seconds from the start of the
 replay. Contact fields are codes such as `PHONE-K00412` and `k00412@example.invalid`; card tokens
-are `TOK-` and eight consonants and digits, with no vowel, so that no token spells a word. There
-are no names, no phone numbers, no card numbers and no real places. The masking key of Lab 2.3, `dd203_demo_mask_key_not_a_secret`, is a course value.
+are `TOK-` and eight consonants and digits: with no vowel a token cannot spell an ordinary word,
+though a short run of consonants can still read as an abbreviation. There are no names, no phone numbers, no card numbers and no real places. The masking key of Lab 2.3, `dd203_demo_mask_key_not_a_secret`, is a course value.

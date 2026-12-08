@@ -254,18 +254,21 @@ Each line is a capability; the examples are interchangeable.
 - [Apache Avro 1.12.0 specification: schema resolution](https://avro.apache.org/docs/1.12.0/specification/)
 - [Confluent documentation: schema evolution and compatibility](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html)
 - [fastavro documentation: reader (schemaless_reader with a reader schema)](https://fastavro.readthedocs.io/en/latest/reader.html)
+- [POSIX (The Open Group Base Specifications): rename(), atomic replacement of an existing file](https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html)
 
 ### Change data capture
 
 - [Debezium documentation: connector for PostgreSQL (change events, snapshots, tombstones)](https://debezium.io/documentation/reference/stable/connectors/postgresql.html)
 - [Debezium documentation: outbox event router](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)
 - [PostgreSQL documentation: logical decoding concepts (replication slots)](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html)
+- [PostgreSQL documentation: ALTER TABLE (REPLICA IDENTITY and its default)](https://www.postgresql.org/docs/current/sql-altertable.html)
 
 ### Stream processing
 
 - [Apache Flink documentation: timely stream processing (event time and watermarks)](https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/)
 - [Apache Flink documentation: stateful stream processing (keyed state and checkpoints)](https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/stateful-stream-processing/)
 - [Apache Spark documentation: Structured Streaming APIs (watermarks, output modes, foreachBatch)](https://spark.apache.org/docs/latest/streaming/apis-on-dataframes-and-datasets.html)
+- [Apache Flink 2.3 documentation: SQL joins (temporal joins with FOR SYSTEM_TIME AS OF)](https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/sql/reference/queries/joins/)
 
 ### Open table formats
 

@@ -103,8 +103,9 @@ _NO_VOWELS = str.maketrans("AEUY", "2468")
 
 
 def _token(rng: random.Random) -> str:
-    """A coded card token. The vowels drawn are written as digits, so that no token spells a word;
-    the draws themselves are unchanged, so every other value of a seed stays the same."""
+    """A coded card token. The vowels drawn (A, E, U, Y) are written as digits, so that a token has
+    no vowel and cannot spell an ordinary word; a short run of consonants can still read as an
+    abbreviation. The draws themselves are unchanged, so every other value of a seed stays the same."""
     return "TOK-" + "".join(rng.choice("ABCDEFGHJKMNPQRSTUVWXYZ") for _ in range(8)).translate(_NO_VOWELS)
 
 

@@ -909,6 +909,10 @@
         {
           "title": "fastavro documentation: reader (schemaless_reader with a reader schema)",
           "url": "https://fastavro.readthedocs.io/en/latest/reader.html"
+        },
+        {
+          "title": "POSIX (The Open Group Base Specifications): rename(), atomic replacement of an existing file",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html"
         }
       ]
     },
@@ -926,6 +930,10 @@
         {
           "title": "PostgreSQL documentation: logical decoding concepts (replication slots)",
           "url": "https://www.postgresql.org/docs/current/logicaldecoding-explanation.html"
+        },
+        {
+          "title": "PostgreSQL documentation: ALTER TABLE (REPLICA IDENTITY and its default)",
+          "url": "https://www.postgresql.org/docs/current/sql-altertable.html"
         }
       ]
     },
@@ -943,6 +951,10 @@
         {
           "title": "Apache Spark documentation: Structured Streaming APIs (watermarks, output modes, foreachBatch)",
           "url": "https://spark.apache.org/docs/latest/streaming/apis-on-dataframes-and-datasets.html"
+        },
+        {
+          "title": "Apache Flink 2.3 documentation: SQL joins (temporal joins with FOR SYSTEM_TIME AS OF)",
+          "url": "https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/sql/reference/queries/joins/"
         }
       ]
     },

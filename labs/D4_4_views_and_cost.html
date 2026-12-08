@@ -1,37 +1,59 @@
 <article class="lab" data-lab="4.4">
   <div class="box goal">
     <h3>Goal</h3>
-    <p>REPLACE: by the end, participants can …</p>
+    <p>The dispatch screen's view (deliveries and late deliveries per zone) kept up to date from each table commit and checked against the full SQL after every commit; the work and the running cost of each mode measured; and a decision record that chooses streaming, micro-batch or batch for three requests, with the evidence.</p>
   </div>
 
   <h2>What you need</h2>
   <ul>
-    <li>REPLACE: the files, the tool and the account the lab uses</li>
+    <li>The three requests, in <code>decision.md</code> in the lab's folder</li>
+    <li>The course's cost assumption, printed by the run: 20 seconds of start-up per run; a streaming process holds a core all day</li>
+    <li>AI policy: <b>tutor</b>. Graded with Lab 4.3: start with your seed</li>
   </ul>
 
   <div class="step">
-    <h3>REPLACE: the first step <span class="min">15 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
-    <div class="prompt" data-tool="Distributed log">REPLACE: the prompt participants copy, with the parts they change in <span class="ph">colour</span></div>
+    <h3>Start the lab and read the three requests <span class="min">3 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 4.4 --seed N</code></pre>
+    <p>R1, R2 and R3 come from the dispatch lead, finance and the head of operations: who reads the figure, how fresh it must be, how often.</p>
   </div>
 
   <div class="step">
-    <h3>REPLACE: the second step <span class="min">10 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
+    <h3>Write apply_increment() <span class="min">8 min</span></h3>
+    <p>Fold the rows of one commit into the view, in one transaction. The full recomputation is given; after every commit the run compares the two.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run; read the timings and the cost <span class="min">6 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.4</code></pre>
+    <p>Milliseconds per commit to keep the view up to date and to recompute it; to answer the screen from the view and with the GROUP BY; and a day's running cost of each mode in core-hours. The milliseconds are this computer's: compare them with each other.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write decision.md <span class="min">13 min</span></h3>
+    <p>For each request: the choice, the evidence from your runs of Labs 4.3 and 4.4 with numbers, what would change your mind, and who proposes and who approves, by role.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.4
+uv run --project labs labs/kit/lab.py check 4.4</code></pre>
   </div>
 
   <div class="step stretch">
     <h3>✱ Stretch</h3>
-    <p>REPLACE: an extension for those who finish early</p>
+    <p>Price R1 again with a 60-second budget: what would you change?</p>
   </div>
 
   <h2>Check yourself</h2>
   <ol class="checks">
-    <li>REPLACE: a question that shows the lab worked</li>
+    <li>Why does keeping the view up to date cost less per commit than recomputing it, and when would that stop being true?</li>
+    <li>Which request does a streaming process serve that no schedule can, and what does it cost a day?</li>
+    <li>Who should approve each choice, and why not the engineer who built the pipeline?</li>
   </ol>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>REPLACE: the answer key, the traps and the common errors</p>
+    <p>Seed 203: 134 commits, 1,145 rows, 0 mismatches. On the reference machine, about 7 ms per commit to keep the view up to date against about 38 ms to recompute; reading the view well under a millisecond. Cost per day: 24 core-hours streaming, about 0.54 for a 15-minute micro-batch, about 0.006 for a nightly batch. A reference decision record is in <code>labs/solutions/4_4/decision.md</code>: R1 streaming, R2 batch, R3 micro-batch.</p>
+    <p>Marking the decision: the choice matters less than the evidence. Accept R1 as a short micro-batch if the participant shows that its freshness at p95 plus the view's delay stays inside 30 seconds. Insist on roles for proposing and approving, never one person for both.</p>
   </details>
 </article>

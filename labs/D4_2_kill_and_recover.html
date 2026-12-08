@@ -1,37 +1,60 @@
 <article class="lab" data-lab="4.2">
   <div class="box goal">
     <h3>Goal</h3>
-    <p>REPLACE: by the end, participants can …</p>
+    <p>A table loader, a process of its own, killed hard at a moment you do not choose, restarted, then fed the producer's redelivery of 200 records. Evidence: the table holds every valid delivered event exactly once (same count and checksum as the topic), the malformed record is on the dead-letter topic, the lag is zero, and the run log shows the kill and the restarts.</p>
   </div>
 
   <h2>What you need</h2>
   <ul>
-    <li>REPLACE: the files, the tool and the account the lab uses</li>
+    <li>The kit's table format: data files plus a commit log; a commit can carry a writer id and a version, and a write whose version is not newer than the last one of its writer is skipped</li>
+    <li>AI policy: <b>tutor</b>. Graded with Lab 4.1: start with your seed</li>
   </ul>
 
   <div class="step">
-    <h3>REPLACE: the first step <span class="min">15 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
-    <div class="prompt" data-tool="Distributed log">REPLACE: the prompt participants copy, with the parts they change in <span class="ph">colour</span></div>
+    <h3>Start the lab and read the loader and the run log <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 4.2 --seed N</code></pre>
+    <p>The loader reads <code>deliveries-in</code> in batches of 40 per partition, appends each batch to <code>tables/deliveries</code>, and commits its offsets. Each start and end is written to <code>out/runs.log</code>.</p>
   </div>
 
   <div class="step">
-    <h3>REPLACE: the second step <span class="min">10 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
+    <h3>Write load_batch() <span class="min">12 min</span></h3>
+    <p>The docstring gives the four steps: dead letters, repeats, the append with a writer id and version, then the offsets. The writer id and version are what make a batch read again after a crash harmless; think about which crash each step protects against before you write it.</p>
+  </div>
+
+  <div class="step">
+    <h3>Kill it with chaos; restart it <span class="min">7 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py chaos 4.2 --kill-after 1.5
+uv run --project labs labs/kit/lab.py run 4.2</code></pre>
+    <p>The first command starts the loader and kills its process after 1.5 seconds; no clean-up code runs. If chaos says the process finished by itself, start again with <code>--discard</code> and a smaller <code>--kill-after</code>. The second restarts it: it recovers and finishes.</p>
+  </div>
+
+  <div class="step">
+    <h3>Redeliver, run again, read the status <span class="min">7 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.2 redeliver
+uv run --project labs labs/kit/lab.py run 4.2 status</code></pre>
+    <p>The producer re-sends 200 records it had sent before, and the loader runs again. The status compares the table with the topic: rows, distinct ids, checksums, dead letters, lag, data files and live files.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 4.2</code></pre>
   </div>
 
   <div class="step stretch">
     <h3>✱ Stretch</h3>
-    <p>REPLACE: an extension for those who finish early</p>
+    <p>Kill it ten times at random moments: does the checksum ever differ?</p>
   </div>
 
   <h2>Check yourself</h2>
   <ol class="checks">
-    <li>REPLACE: a question that shows the lab worked</li>
+    <li>A kill lands after the table commit and before the offset commit. What does the restart read, and why does the table not change?</li>
+    <li>Why does the writer id include the partition?</li>
+    <li>The status may show more data files than live files. What are the others, and what removes them?</li>
   </ol>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>REPLACE: the answer key, the traps and the common errors</p>
+    <p>Reference: one writer id per partition, version = the offset after the batch's last record. Seed 203: 1,145 rows, checksums equal, one dead letter (E-BROKEN, event time "unknown"), lag 0; the redelivery adds no row. Where the kill lands depends on the machine: it shows in <code>runs.log</code> as the table version and rows at the restart.</p>
+    <p>Traps: one writer id for all partitions with a version made of the sum of offsets: a batch of another partition can then get the same version as a batch lost in a crash and be skipped, losing rows (the reference had this bug until a test of that exact crash found it; tell the room, it is a good story for the defence). Committing offsets before the append. Retrying the malformed record for ever. Third question: data files of a writer killed before its commit, in no version; <code>vacuum()</code> removes them, Lab 4.3's stretch.</p>
   </details>
 </article>

@@ -1,37 +1,60 @@
 <article class="lab" data-lab="4.1">
   <div class="box goal">
     <h3>Goal</h3>
-    <p>REPLACE: by the end, participants can …</p>
+    <p>Deliveries per zone counted by a processor that dies half way through some batches: the given one counts more deliveries than there were; yours writes the counts, the event ids it counted and its offsets in one database transaction, and its totals equal the distinct delivered events exactly.</p>
   </div>
 
   <h2>What you need</h2>
   <ul>
-    <li>REPLACE: the files, the tool and the account the lab uses</li>
+    <li>The topic <code>deliveries-in</code>, filled by the run with the delivered events as the producer sent them, repeats included</li>
+    <li>A results database (SQLite) with three tables: <code>zone_counts</code>, <code>counted</code> and <code>offsets</code></li>
+    <li>AI policy: <b>tutor</b></li>
+    <li>Graded: the line <i>Crash, restart and prove there is no double counting</i> (Labs 4.1 and 4.2) counts 6% of the course; start each with your seed, <code>--seed N</code></li>
   </ul>
 
   <div class="step">
-    <h3>REPLACE: the first step <span class="min">15 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
-    <div class="prompt" data-tool="Distributed log">REPLACE: the prompt participants copy, with the parts they change in <span class="ph">colour</span></div>
+    <h3>Start the lab, run the given processor and read its totals <span class="min">4 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py start 4.1 --seed N
+uv run --project labs labs/kit/lab.py run 4.1</code></pre>
+    <p>The given processor adds each record to its zone at once and commits the log offsets after the batch. Every seventh batch dies half way through.</p>
   </div>
 
   <div class="step">
-    <h3>REPLACE: the second step <span class="min">10 min</span></h3>
-    <p>REPLACE: what to do and why, in two sentences</p>
+    <h3>Write transactional_batch() <span class="min">12 min</span></h3>
+    <p>In one transaction: count a record only if its event id is not yet in <code>counted</code>, store the partition's next offset in <code>offsets</code>, and commit. A crash in the middle rolls everything back, as a dying process's open transaction is.</p>
+  </div>
+
+  <div class="step">
+    <h3>Write transactional_position() <span class="min">4 min</span></h3>
+    <p>Where to resume a partition: the offset stored in the results database, not the log's committed offset.</p>
+  </div>
+
+  <div class="step">
+    <h3>Compare totals per zone with the distinct events <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py run 4.1</code></pre>
+    <p>Per zone: the distinct delivered events, the given processor's count and yours.</p>
+  </div>
+
+  <div class="step">
+    <h3>Run the check <span class="min">5 min</span></h3>
+    <pre class="code" data-file="terminal"><code class="language-bash">uv run --project labs labs/kit/lab.py check 4.1</code></pre>
   </div>
 
   <div class="step stretch">
     <h3>✱ Stretch</h3>
-    <p>REPLACE: an extension for those who finish early</p>
+    <p>Drop the counted table and keep only the offsets in the transaction: still exact?</p>
   </div>
 
   <h2>Check yourself</h2>
   <ol class="checks">
-    <li>REPLACE: a question that shows the lab worked</li>
+    <li>Where does the given processor's surplus come from: the crashes, the producer's repeats, or both?</li>
+    <li>Why must the offsets live in the results database and not in the log's group offsets?</li>
+    <li>Which of your two protections handles the crashes, and which handles the producer's repeats?</li>
   </ol>
 
   <details class="instructor">
     <summary>For the trainer</summary>
-    <p>REPLACE: the answer key, the traps and the common errors</p>
+    <p>Seed 203: 1,164 records, 1,145 distinct deliveries; two crashes for each processor; the given one counts 1,266, yours 1,145, zone by zone. The surplus is both: half batches counted again after a crash, and the producer's repeats.</p>
+    <p>Stretch: with offsets alone the crashes are handled (the half batch rolls back with its offset) but the producer's repeats, which have offsets of their own, are counted. The counted ids handle repeats; the shared transaction handles crashes. This is Kafka's "store the offsets with the results" pattern, and Spark's foreachBatch with a batch id, in miniature.</p>
   </details>
 </article>

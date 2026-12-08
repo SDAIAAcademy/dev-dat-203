@@ -1,158 +1,431 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<section class="slide title" id="title" data-auto="title" data-minutes="1">
+  <aside class="notes"><p>The last teaching day: from a processor that is right inside to a pipeline that is right at its ends. Crashes, repeats and bad records all come back today, this time against a table and a view that people read.</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1">
+  <aside class="notes"><p>End-to-end guarantees and idempotent sinks; lag, back-pressure, dead letters and replays; streams into a table format; views, latency budgets and running cost, and the capstone brief.</p></aside>
+</section>
+
+<section class="slide" id="review-day3" data-lo="LO4" data-minutes="3">
+  <div class="kicker">Review of Day 3</div>
+  <h2>What does the side output plus the stream account for?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">A windowed count of pickups per merchant runs with a watermark, allowed lateness and a side output. The batch recomputation runs the next morning.</p>
+    <div class="opts">
+      <div class="opt" data-why="Repeats are dropped by event id before counting, so they are in neither">Every pickup event received, repeats included</div>
+      <div class="opt" data-why="Late events within the lateness update their window; only those after it go to the side output">Only the events that arrived before the watermark passed their window's end</div>
+      <div class="opt" data-ok>Every distinct pickup: window figures plus side output equal the batch</div>
+      <div class="opt" data-why="The side output is what makes the stream reconcile; it is not an error log to discard">Most pickups; the side output holds errors to be thrown away</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Each distinct event is either in its window's figure or in the side output, never both and never neither.</div>
+  </div>
+  <aside class="notes"><p>This is the reconciliation half of the tolerance in Lab 3.2. Ask who would read the side output in the delivery company: whoever owns the figure, the next morning.</p></aside>
+</section>
+
+<section class="slide" id="recap-table-formats" data-lo="LO5" data-minutes="2">
+  <div class="kicker">From DEV-DAT-201</div>
+  <h2>You have used table snapshots and compaction in batch; today a stream writes the table</h2>
+  <div class="cols cols-2">
+    <div class="card c-cyan"><h4>Already known</h4><p class="small mb0">Open table formats keep data files and a log of snapshots; readers see a snapshot; compaction rewrites small files.</p></div>
+    <div class="card c-teal"><h4>New today</h4><p class="small mb0">A commit every few seconds, made idempotent so a crashed writer can repeat it; small files as the price of freshness.</p></div>
+  </div>
+  <aside class="notes"><p>Recap only; the table-format basics are DEV-DAT-201's. The kit's table keeps the same ideas in a folder you can open: data files and a numbered commit log.</p></aside>
+</section>
 
 <!-- Session 1 -->
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
-  </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+<section class="slide" id="effects" data-lo="LO5" data-minutes="3">
+  <div class="kicker">End to end</div>
+  <h2>What must happen once is the effect: the count, the row, the charge</h2>
+  <p class="lead">Messages will be delivered more than once somewhere between the source and the result; the result must still count each one once.</p>
+  <ul class="bullets">
+    <li>From source to log: the producer's retries</li>
+    <li>Inside the processor: restored state, Day 3</li>
+    <li>From processor to result: this session</li>
+  </ul>
+  <aside class="notes"><p>Kafka's design document separates the producer's guarantee from the consumer's, and says the consumer's exactly-once depends on storing its position together with its output. That last part is the session.</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="where-repeats" data-lo="LO5" data-minutes="2">
+  <div class="kicker">Where repeats come from</div>
+  <h2>Three sources of repeats, each needing its own protection</h2>
+  <table class="t small">
+    <tr><th>Source</th><th>Protection</th></tr>
+    <tr><td>The producer sends again after a timeout</td><td>the event id, recognised by the sink</td></tr>
+    <tr><td>A consumer crashes after writing, before committing</td><td>results and position in one transaction</td></tr>
+    <tr><td>Someone replays a topic on purpose</td><td>both of the above</td></tr>
+  </table>
+  <aside class="notes"><p>Keep the two protections apart in the room's mind: one recognises the same event, the other recognises the same batch.</p></aside>
+</section>
+
+<section class="slide" id="idempotent-sink" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Idempotent sink</div>
+  <h2>A sink is idempotent when writing the same thing twice leaves the same result</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Naturally idempotent</h4><p class="small mb0">An upsert of a row by its key: the second write replaces the first with the same values.</p></div>
+    <div class="card c-coral"><h4>Not idempotent</h4><p class="small mb0">An increment: "add one to Z05" twice adds two. Make it idempotent by recording which ids were added.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Counts, sums and appends are the dangerous ones, because they are the natural way to write aggregates. The parallel example: pickups per merchant. The lab counts deliveries per zone.</p></aside>
+</section>
+
+<section class="slide" id="transactional-sink" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Transactional sink</div>
+  <h2>Write the results and the position in one transaction</h2>
+  <pre class="code" data-file="pickups.sql"><code class="language-sql">BEGIN;
+INSERT OR IGNORE INTO applied (event_id) VALUES (:id);
+-- add to the merchant's count only if a row was inserted
+INSERT OR REPLACE INTO positions (partition, next)
+  VALUES (:p, :next);
+COMMIT;</code></pre>
+  <p class="lead mt">On restart, read the position from the results database: it is exactly where the results stop.</p>
+  <aside class="notes"><p>A crash before COMMIT loses both the half batch and its position; the restart reads the batch again. A crash after COMMIT keeps both. Nothing can be half applied. The lab writes this for deliveries per zone.</p></aside>
+</section>
+
+<section class="slide" id="in-the-tools" data-lo="LO5" data-minutes="3">
+  <div class="kicker">In the tools</div>
+  <h2>The real tools offer the same two moves under other names</h2>
+  <ul class="bullets">
+    <li><b>Kafka transactions</b>: output records and consumer offsets committed together; readers set to read committed see only committed output</li>
+    <li><b>Spark foreachBatch</b>: each micro-batch has an id; a sink that remembers ids skips a batch written before</li>
+    <li><b>Delta Lake</b>: an application id and version on each write; a repeated version is skipped</li>
+  </ul>
+  <aside class="notes"><p>Sources: Kafka's design document on transactions and isolation, Spark's Structured Streaming guide on foreachBatch, Delta Lake's streaming page on txnAppId and txnVersion. The kit's table format has the Delta-style marker; Lab 4.2 uses it.</p></aside>
+</section>
+
+<section class="slide" id="batch-id" data-lo="LO5" data-minutes="2">
+  <div class="kicker">The batch's identity</div>
+  <h2>A batch read again after a crash must get the same identity as before</h2>
+  <p class="lead">Derive it from where the batch ends in its partition, not from a counter in memory, which a crash resets.</p>
+  <aside class="notes"><p>The next offset after a batch, per partition, is the same however many times the batch is read. A counter of batches written since start is not.</p></aside>
+</section>
+
+<section class="slide" id="prove-it" data-lo="LO5" data-minutes="2">
+  <div class="kicker">Evidence</div>
+  <h2>Prove it with counts and checksums against the source, after a real crash</h2>
+  <ul class="bullets">
+    <li>Distinct ids in the source equal rows in the result</li>
+    <li>A checksum of the result equals one of the source's valid records</li>
+    <li>The run log shows the crash and the restart</li>
+  </ul>
+  <aside class="notes"><p>LO5's evidence word for word: matching counts and checksums after recovery, with run logs. Lab 4.2 produces exactly these three.</p></aside>
+</section>
+
+<section class="slide" id="check-sink" data-lo="LO5" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which design never double counts a pickup?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">A processor counts pickups per merchant from a topic with producer repeats, and can crash anywhere.</p>
+    <div class="opts">
+      <div class="opt" data-why="The crash between the increment and the commit repeats the batch, which is counted again">Increment the counts, then commit the log offsets after each batch</div>
+      <div class="opt" data-why="Repeats from the producer have offsets of their own, so they are counted again">Counts and offsets in one transaction, without recording event ids</div>
+      <div class="opt" data-why="A crash between the two transactions leaves ids recorded without counts, or the reverse">Event ids and counts in one transaction, offsets in the log afterwards</div>
+      <div class="opt" data-ok>Event ids, counts and offsets all in one transaction</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Event ids stop the producer's repeats; one transaction with the offsets stops a crash from applying half a batch or a batch twice.</div>
+  </div>
+  <aside class="notes"><p>The third option is subtle: the ids alone already protect the counts, so it is exact for counts; it fails if anything else depends on the offsets, such as knowing where the results stop. Accept the discussion.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-1" data-auto="lab" data-lab="4.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded line, seeds issued. The crash is simulated inside the process so that it lands in the middle of a transaction every time; Lab 4.2 uses a real kill.</p></aside>
 </section>
 
 <!-- Session 2 -->
 
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-minutes="1"></section>
 
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
-  </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+<section class="slide" id="lag-day4" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Lag</div>
+  <h2>Lag tells you whether the pipeline keeps up, and how stale its results are</h2>
+  <ul class="bullets">
+    <li>Records behind, per partition, from the group's offsets</li>
+    <li>Seconds behind: now minus the event time of the oldest unread record</li>
+    <li>Alert on growth, not on a fixed number: a busy hour has a lag that clears</li>
+  </ul>
+  <aside class="notes"><p>Day 1 introduced lag; today it is the main health signal of the loader. Lag in seconds is what a latency budget is checked against.</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="back-pressure" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Back-pressure</div>
+  <h2>When the sink is slower than the source, something must slow down or queue up</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Bounded buffers</h4><p class="small mb0">The processor reads only as fast as it can write; the log keeps the rest. Lag grows; nothing is lost.</p></div>
+    <div class="card c-coral"><h4>Unbounded buffers</h4><p class="small mb0">The processor reads ahead into memory until it falls over, and loses what it held.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>The log is the buffer. Flink propagates back-pressure through its operators; a consumer that polls only when it has written its last batch has back-pressure built in.</p></aside>
+</section>
+
+<section class="slide" id="dead-letters" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Dead letters</div>
+  <h2>A record that can never be processed goes to a dead-letter topic, with the reason</h2>
+  <ul class="bullets">
+    <li>A malformed field, an unknown type, a schema the reader cannot resolve</li>
+    <li>Retrying it for ever blocks its partition: every later record waits</li>
+    <li>Record the partition, the offset and the error with it, then move on</li>
+  </ul>
+  <aside class="notes"><p>Retry is right for errors that pass (a database that is restarting); dead letters are for errors that never pass. Telling them apart is a design decision; write it down.</p></aside>
+</section>
+
+<section class="slide" id="dlq-data" data-lo="LO5" data-minutes="2">
+  <div class="kicker">Responsible use</div>
+  <h2>The dead-letter topic is a copy of data too</h2>
+  <p class="lead">Mask or drop personal fields there as at capture, give it a retention, and name who reads it.</p>
+  <aside class="notes"><p>Dead-letter topics are often forgotten, kept for ever and readable by everyone on the team: the same rules apply as on Day 2.</p></aside>
+</section>
+
+<section class="slide" id="replays" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Replays</div>
+  <h2>Reprocess by resetting a group's offsets, after making the sink safe to repeat</h2>
+  <ul class="bullets">
+    <li>A bug fixed in the processor: replay the affected period into a new table or view</li>
+    <li>A new consumer: start from the oldest retained offset</li>
+    <li>Replay is only safe if every effect is idempotent</li>
+  </ul>
+  <aside class="notes"><p>Replay into a new output and switch readers over, rather than replaying into the live one, when the logic changed: the old and new results can then be compared.</p></aside>
+</section>
+
+<section class="slide" id="crash-points" data-lo="LO5" data-minutes="4">
+  <div class="kicker">Where a kill can land</div>
+  <h2>Three moments in a loader's batch, and what each leaves behind</h2>
+  <table class="t small">
+    <tr><th>Killed</th><th>Left behind</th><th>Made harmless by</th></tr>
+    <tr><td>after writing a data file, before its commit</td><td>an orphan file in no version</td><td>readers see versions only; vacuum</td></tr>
+    <tr><td>after the table commit, before the offsets</td><td>a batch that will be read again</td><td>the writer id and version: the table skips it</td></tr>
+    <tr><td>in the middle of reading</td><td>nothing written</td><td>nothing needed</td></tr>
+  </table>
+  <aside class="notes"><p>Ask participants to find these three in their own load_batch() before running chaos. In the capstone defence, the assessor kills a processor at a moment of their choosing, and the participant names which of these it was from the run log.</p></aside>
+</section>
+
+<section class="slide" id="run-logs" data-lo="LO5" data-minutes="2">
+  <div class="kicker">Run logs</div>
+  <h2>Each start and end writes one line: version, rows, lag</h2>
+  <pre class="code" data-file="out/runs.log"><code class="language-text">start: table version 0, rows 0, lag 1200
+chaos: process killed after 1.5 s
+start: table version 9, rows 360, lag 840
+done: 21 batches, table version 30, rows 1180</code></pre>
+  <aside class="notes"><p>An example log with invented round numbers, not a lab result. The second start line is the recovery: where the table stood when the process came back.</p></aside>
+</section>
+
+<section class="slide" id="check-poison" data-lo="LO5" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>A record's event time is the word "unknown". What should the loader do?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">The loader appends pickup events to a table in batches per partition.</p>
+    <div class="opts">
+      <div class="opt" data-ok>Set it aside on the dead-letter topic with the error, and go on</div>
+      <div class="opt" data-why="The record will fail the same way every time, and every later record of its partition waits">Retry the whole batch until the bad record can finally be written</div>
+      <div class="opt" data-why="Nobody would ever know the pickup existed or why it is missing from the figures">Skip it without trace, so the rest of the batch goes through</div>
+      <div class="opt" data-why="One bad record would then stop the whole pipeline until someone intervenes">Stop the loader and wait for the producer team to fix it</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> A permanent error is set aside with what is needed to investigate it; the partition keeps moving.</div>
+  </div>
+  <aside class="notes"><p>Ask who reads the dead letters, and how often: name a role, as in the decision records.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-2" data-auto="lab" data-lab="4.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded line. On a slow laptop the loader may finish before 1.5 seconds: lower <code>--kill-after</code>. Have participants show you the second start line of their run log; it is the same evidence the capstone defence asks for.</p></aside>
 </section>
 
 <!-- Session 3 -->
 
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-minutes="1"></section>
 
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
-  <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+<section class="slide" id="commit-per-batch" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Streaming into a table</div>
+  <h2>Each micro-batch becomes one table commit: readers see all of it or none</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>Write</b>a data file with the batch's rows</div>
+    <div class="arrow">→</div><div class="step c-purple"><b>Commit</b>a new version that adds the file</div>
+    <div class="arrow">→</div><div class="step c-cyan"><b>Read</b>any version, whole</div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>The commit is the atomic step: in the kit, a numbered file created only if its number is free, so two writers cannot both make version n. Iceberg and Delta do the same with their own metadata.</p></aside>
 </section>
 
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="versions" data-lo="LO5" data-minutes="2">
+  <div class="kicker">Versions</div>
+  <h2>A reader can ask for the latest version, or for an earlier one</h2>
+  <p class="lead">Earlier versions make reports reproducible and let you compare before and after a change.</p>
+  <aside class="notes"><p>Time travel in the real formats. A monthly statement can name the version it read, so the same figures can be produced again.</p></aside>
+</section>
+
+<section class="slide" id="idempotent-append" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Idempotent commits</div>
+  <h2>A commit can carry a writer id and a version, so a repeated write is skipped</h2>
+  <ul class="bullets">
+    <li>The writer commits its batch with (writer id, version)</li>
+    <li>The table skips a write whose version is not newer than the writer's last</li>
+    <li>A batch read again after a crash has the same id and version: skipped</li>
+  </ul>
+  <aside class="notes"><p>Delta Lake's txnAppId and txnVersion are exactly this, documented for foreachBatch. Choose the version so that it is the same for the same batch and grows for new ones; the next offset per partition, with one writer id per partition, is one way.</p></aside>
+</section>
+
+<section class="slide" id="small-files" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Small files</div>
+  <h2>Frequent commits make many small files, and every reader pays for them</h2>
+  <ul class="bullets">
+    <li>One file or more per commit: a commit every few seconds is thousands of files a day</li>
+    <li>Each file is opened, listed and planned for every query</li>
+    <li>Metadata grows with every commit too</li>
+  </ul>
+  <aside class="notes"><p>Iceberg's maintenance page says streaming writes produce small files and recommends compacting them. The lab counts the files each interval makes.</p></aside>
+</section>
+
+<section class="slide" id="compaction" data-lo="LO5" data-minutes="3">
+  <div class="kicker">Compaction</div>
+  <h2>Compaction rewrites small files into large ones without changing a single row</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>What changes</h4><p class="small mb0">The files of the latest version: many small ones removed, a few large ones added, in one commit.</p></div>
+    <div class="card c-cyan"><h4>What does not</h4><p class="small mb0">The rows readers see, and the earlier versions, which still list the old files.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Iceberg's action is rewriteDataFiles; Delta's is OPTIMIZE. Prove it the way the lab does: a checksum of the rows before and after, and of the old version.</p></aside>
+</section>
+
+<section class="slide" id="expire" data-lo="LO5" data-minutes="2">
+  <div class="kicker">Clean-up</div>
+  <h2>Old versions keep old files until you expire them</h2>
+  <p class="lead">Expiring snapshots, then deleting unreferenced files, frees the space and ends time travel to those versions.</p>
+  <aside class="notes"><p>Iceberg: expire snapshots, then remove orphan files. Delta: vacuum with a retention period. Retention is a promise to readers again, as on Day 1, and erasure depends on it, as on Day 2.</p></aside>
+</section>
+
+<section class="slide" id="interval-tradeoff" data-lo="LO5 LO6" data-minutes="4">
+  <div class="kicker">The trade-off</div>
+  <h2>The commit interval trades freshness against commits and files</h2>
+  <table class="t small">
+    <tr><th>Commit every</th><th>Commits per hour</th><th>Freshness, median</th><th>Freshness, p95</th></tr>
+    <tr><td>10 s</td><td>360</td><td>4 s</td><td>8 s</td></tr>
+    <tr><td>60 s</td><td>60</td><td>30 s</td><td>56 s</td></tr>
+    <tr><td>300 s</td><td>12</td><td>150 s</td><td>284 s</td></tr>
+  </table>
+  <p class="lead mt">An even stream of one event every 2 seconds: freshness grows with the interval, files shrink with it.</p>
+  <aside class="notes"><p>Computed by <code>labs/_tools/slide_numbers.py</code> on an even stream; the lab measures the replay's real, bursty arrivals at other intervals. Freshness here is the commit time minus the arrival, before any reader looks.</p></aside>
+</section>
+
+<section class="slide" id="check-compaction" data-lo="LO5" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>What must hold after compacting the pickups table?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">The pickups table has 3,000 small files. A compaction commit rewrites them into 6.</p>
+    <div class="opts">
+      <div class="opt" data-why="Earlier versions still list the old files until they are expired, so those files stay">The old files are deleted by the compaction commit itself</div>
+      <div class="opt" data-ok>The same rows in the latest version; the version before still reads as it was</div>
+      <div class="opt" data-why="Compaction rewrites files; it must not drop or merge rows, repeats included">Fewer rows than before, because compaction also removes the repeated events it finds</div>
+      <div class="opt" data-why="Compaction makes its own commit; nothing about it requires the writers to stop for good">No streaming writer may ever commit to the table again</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Compaction changes files, not rows; the old version's files stay until snapshots are expired.</div>
+  </div>
+  <aside class="notes"><p>Follow up: what if a streaming writer commits while the compaction runs? The kit refuses a second commit with the same number; real formats retry on conflict. Concurrent maintenance is beyond this course.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-3" data-auto="lab" data-lab="4.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded line. The three intervals run in a few seconds; the 5-second table makes hundreds of commits, which is the point.</p></aside>
 </section>
 
 <!-- Session 4 -->
 
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-minutes="1"></section>
 
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="incremental-view" data-lo="LO6" data-minutes="3">
+  <div class="kicker">Views</div>
+  <h2>An incrementally maintained view applies each commit's new rows instead of recomputing everything</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>Incremental</h4><p class="small mb0">Work per commit grows with the commit's rows. The view must be checked against a full recomputation.</p></div>
+    <div class="card c-amber"><h4>Full recomputation</h4><p class="small mb0">Work per run grows with the whole table. Simple, and correct by construction.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>The parallel example: pickups per merchant for a merchant portal. Incremental maintenance works for counts and sums; distinct counts, medians and joins with changing tables need more state.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="streaming-sql-view" data-lo="LO6" data-minutes="2">
+  <div class="kicker">In the tools</div>
+  <h2>Streaming SQL keeps such a view for you, and its state is the view</h2>
+  <pre class="code" data-file="pickups_per_merchant.sql"><code class="language-sql">SELECT merchant_id, COUNT(*) AS pickups
+FROM pickups
+GROUP BY merchant_id;</code></pre>
+  <p class="lead mt">Run continuously, the query emits an updated row for a merchant each time its count changes.</p>
+  <aside class="notes"><p>Spark calls this the update output mode; Flink SQL emits an updating result. Either needs a sink that accepts updates by key, which is Session 1's upsert. The lab does it by hand in SQLite.</p></aside>
+</section>
+
+<section class="slide" id="latency-budget" data-lo="LO6" data-minutes="3">
+  <div class="kicker">Latency budget</div>
+  <h2>A freshness requirement is a budget, spent along the whole path</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-teal"><b>Arrival</b>late events, a few seconds</div>
+    <div class="arrow">+</div><div class="step c-cyan"><b>Commit interval</b>up to one interval</div>
+    <div class="arrow">+</div><div class="step c-purple"><b>View refresh</b>work per commit</div>
+    <div class="arrow">+</div><div class="step c-amber"><b>Read</b>the query</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <p class="lead mt">"No older than a minute" must hold at the 95th percentile, after every step has taken its share.</p>
+  <aside class="notes"><p>Most of the budget goes to the commit interval; the view and the read are milliseconds when the view is maintained, seconds when it is recomputed on a large table.</p></aside>
+</section>
+
+<section class="slide" id="cost-per-day" data-lo="LO6" data-minutes="3">
+  <div class="kicker">Running cost</div>
+  <h2>Cost per day in core-hours: a stream holds a core; a schedule pays start-up per run</h2>
+  <table class="t small">
+    <tr><th>Mode</th><th>Core-hours per day</th></tr>
+    <tr><td>Streaming, always on</td><td>24.0</td></tr>
+    <tr><td>Micro-batch every 15 minutes</td><td>0.557</td></tr>
+    <tr><td>Batch once a night</td><td>0.0136</td></tr>
+  </table>
+  <p class="lead mt">With 3.6 s of work per hour of data, 1.2 s per hour of data for a full run, and 20 s of start-up per run.</p>
+  <aside class="notes"><p>From <code>labs/_tools/slide_numbers.py</code> with example figures; the lab measures its own. The streaming row is a whole core held all day whatever the traffic: on a shared cluster it is less, and the comparison is still the point. Real bills add memory, storage and the people on call.</p></aside>
+</section>
+
+<section class="slide" id="choosing-mode" data-lo="LO6" data-minutes="3">
+  <div class="kicker">Choosing</div>
+  <h2>Choose the cheapest mode that meets the request's freshness and correctness</h2>
+  <table class="t small">
+    <tr><th>If the reader needs</th><th>Then</th></tr>
+    <tr><td>seconds to a minute, continuously</td><td>streaming</td></tr>
+    <tr><td>minutes to an hour, on a rhythm</td><td>micro-batch on a schedule</td></tr>
+    <tr><td>a final figure after a period closes</td><td>batch, from a named table version</td></tr>
+  </table>
+  <aside class="notes"><p>LO6: decide from latency, cost and correctness evidence. Correctness matters as much as speed: a figure that will be corrected later (allowed lateness) may be fine on a screen and wrong on a statement.</p></aside>
+</section>
+
+<section class="slide" id="capstone-brief" data-lo="LO5 LO6" data-minutes="4">
+  <div class="kicker">The capstone</div>
+  <h2>The parcel lockers: a new source, your pipeline, a live kill in the defence</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li>Lockers send deposited, collected, expired and door-reopened events, late and repeated</li>
+      <li>Three requests: free compartments live, parcels waiting over an hour per zone, each locker's month</li>
+      <li>A replay-based correctness suite, measurements, a decision record</li>
+    </ul>
+    <div class="card c-coral"><h4>The defence</h4><p class="small mb0">Six minutes of talk; during it the assessor kills a processor and you show and explain the recovery. Then four minutes of questions.</p></div>
+  </div>
+  <aside class="notes"><p>The brief is <code>labs/capstone/README.md</code>; the starter is <code>lab.py start capstone --seed N</code> with the seed you issue. The capstone repository is 120 minutes of guided self-study before the capstone day. AI-full in the capstone: every line generated or not must be explained in the defence.</p></aside>
+</section>
+
+<section class="slide" id="check-mode" data-lo="LO6" data-minutes="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which mode for the merchant portal's pickup counts?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6">
+    <p class="lead">Merchants check their pickups for today a few times a day; a figure up to 20 minutes old is fine.</p>
+    <div class="opts">
+      <div class="opt" data-why="A core held all day buys seconds of freshness nobody asked for">Streaming, so that the count is never more than seconds old</div>
+      <div class="opt" data-why="A nightly figure is a day old when merchants look, far beyond 20 minutes">Batch once a night, the cheapest mode of all</div>
+      <div class="opt" data-ok>Micro-batch every 15 minutes, with the view refreshed after each run</div>
+      <div class="opt" data-why="Recomputing at every page view makes the cost depend on traffic and the latency on table size">Recompute the count from the table whenever a merchant opens the page</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Fifteen minutes plus a run's duration stays inside the 20-minute budget, at a small fraction of a streaming core.</div>
+  </div>
+  <aside class="notes"><p>Then ask who approves the choice: the owner of the merchant portal; the engineer proposes it with the numbers.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-4" data-auto="lab" data-lab="4.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded line. The decision record is marked on its evidence, not on the choice; see the lab page's trainer section.</p></aside>
 </section>
 
-<section class="slide" id="wrap-up">
-  <div class="kicker">Day 4 · wrap-up</div>
-  <h2>Three things to keep</h2>
-  <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-  </div>
-</section>
-
-<section class="slide dark" id="next" data-label="Next">
-  <div class="kicker">Next</div>
-  <h2>Capstone: Capstone project presentations</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+<section class="slide" id="wrap-up" data-minutes="2">
+  <div class="kicker">Day 4</div>
+  <h2>What the four days built</h2>
+  <ul class="bullets">
+    <li>A log with keys, groups and schemas; changes captured from a database without touching it</li>
+    <li>Counts by event time within a stated tolerance; state that survives crashes</li>
+    <li>A table that holds each event once through any kill; a view, its freshness and its cost</li>
+  </ul>
+  <div class="callout note mt"><b>Next.</b> The capstone repository, then the capstone day: the supervised check, final preparation, and the defences.</div>
+  <aside class="notes"><p>Check the graded 4.1 to 4.4 PASSes and confirm each participant's capstone seed.</p></aside>
 </section>
